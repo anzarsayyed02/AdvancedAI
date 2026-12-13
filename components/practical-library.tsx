@@ -180,17 +180,11 @@ export function PracticalLibrary() {
                     <a className="download-action" href={`/practicals/${practical.sourceFile}`} download={practical.sourceFile} aria-label={`Download Python code for Practical ${practical.id}`}>
                       <FileCode2 aria-hidden="true" /><span>Python</span>
                     </a>
-                    <a className="download-action" href={`/practicals/${practical.code}.txt`} download={`${practical.code}.txt`} aria-label={`Download TXT notes for Practical ${practical.id}`}>
-                      <FileCode2 aria-hidden="true" /><span>TXT notes</span>
-                    </a>
                     <a className="download-action requirements-file-action" href={requirementsHref} download="requirements.txt" aria-label={`Download requirements file for Practical ${practical.id}`}>
                       <ListChecks aria-hidden="true" /><span>Requirements</span>
                     </a>
                   </>
                 ) : <span className="file-type">SOURCE MISSING</span>}
-                <button className="requirements-action" type="button" onClick={() => setSelectedRequirements(practical)} aria-label={`View requirements for Practical ${practical.id}`}>
-                  <span>Details</span><ListChecks aria-hidden="true" />
-                </button>
               </div>
             </article>
           ))}
