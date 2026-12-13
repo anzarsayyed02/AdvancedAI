@@ -8,7 +8,6 @@ import {
   Check,
   ChevronDown,
   Clipboard,
-  Clock3,
   FileCode2,
   FolderDown,
   HardDriveDownload,
@@ -207,24 +206,6 @@ export function PracticalLibrary() {
               <button className="modal-close" type="button" onClick={() => setSelectedRequirements(null)} aria-label="Close requirements"><X aria-hidden="true" /></button>
             </header>
 
-            {!selectedRequirements.available && <div className="missing-source-note" role="status">No matching Python source file was found. Code and dependencies are not available for this practical.</div>}
-
-            <section className="requirements-block">
-              <h3>Python libraries</h3>
-              {selectedRequirements.dependencies.length > 0 ? (
-                <>
-                  <div className="dependency-tags">{selectedRequirements.dependencies.map((dependency) => <code key={dependency}>{dependency}</code>)}</div>
-                  <div className="install-command"><code>python -m pip install {selectedRequirements.dependencies.map((dependency) => dependency.includes('[') ? `"${dependency}"` : dependency).join(' ')}</code>
-                    <button type="button" onClick={() => void handleCopy(`practical-${selectedRequirements.id}`, `python -m pip install ${selectedRequirements.dependencies.map((dependency) => dependency.includes('[') ? `"${dependency}"` : dependency).join(' ')}`)}>
-                      {copied === `practical-${selectedRequirements.id}` ? <Check aria-hidden="true" /> : <Clipboard aria-hidden="true" />}
-                      {copied === `practical-${selectedRequirements.id}` ? 'Copied' : 'Copy command'}
-                    </button>
-                  </div>
-                </>
-              ) : <p>Dependencies could not be verified because the source file is missing.</p>}
-              {copyError && <p className="copy-error" role="status">{copyError}</p>}
-            </section>
-
             <section className="requirements-block">
               <h3>Supporting files</h3>
               {selectedRequirements.datasets.length === 0 ? <p className="built-in-note">No manual dataset download required.</p> : selectedRequirements.datasets.map((dataset) => (
@@ -235,14 +216,6 @@ export function PracticalLibrary() {
                 </div>
               ))}
             </section>
-
-            {selectedRequirements.automaticDownloads.length > 0 && <section className="requirements-block"><h3>Automatic downloads</h3><ul>{selectedRequirements.automaticDownloads.map((item) => <li key={item}>{item}</li>)}</ul></section>}
-            {selectedRequirements.additionalRequirements.length > 0 && <section className="requirements-block"><h3>Additional software / notes</h3><ul>{selectedRequirements.additionalRequirements.map((item) => <li key={item}>{item}</li>)}</ul></section>}
-            <section className="requirements-block"><h3>Run the practical</h3><ol>{selectedRequirements.steps.map((step) => <li key={step}>{step}</li>)}</ol></section>
-            {selectedRequirements.gpu && <section className="requirements-block"><h3>GPU</h3><p>{selectedRequirements.gpu}</p></section>}
-            <section className="requirements-block estimate-note"><h3><Clock3 aria-hidden="true" /> Estimated execution time</h3><p>{selectedRequirements.timeEstimate}</p></section>
-
-            {selectedRequirements.id === '9' && <section className="requirements-block cloud-note"><h3>Practical 9 deployment paths</h3><p><strong>Local FastAPI:</strong> run the script, then test the generated service at <code>http://127.0.0.1:8000/docs</code>.</p><p><strong>Docker Desktop:</strong> use the generated iris_app directory to build and run the container. Docker Desktop is only needed for these container steps.</p><p><strong>Optional Google Cloud Run:</strong> deploy with the gcloud command above only if desired. A cloud project and billing may be required; cloud services can incur charges.</p></section>}
           </section>
         </div>
       )}
