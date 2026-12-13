@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowDownToLine,
   ArrowUpRight,
-  BookOpen,
   BrainCircuit,
   Check,
   ChevronDown,
@@ -49,7 +48,18 @@ type Practical = {
 const practicals = practicalConfig.practicals satisfies Practical[]
 const filters = ['All practicals', ...new Set(practicals.map((practical) => practical.category))]
 const requirementsHref = '/requirements/requirements.txt'
-const globalInstallCommand = `python -m pip install -r requirements.txt`
+const installCommands = [
+  {
+    id: 'standard',
+    label: 'Standard install',
+    command: 'pip install numpy pandas matplotlib tensorflow keras torch torchvision scikit-learn opencv-python gymnasium optuna deap fastapi uvicorn requests transformers datasets accelerate ultralytics scipy joblib',
+  },
+  {
+    id: 'windows',
+    label: 'Windows Python 3.13',
+    command: '"C:\\Users\\Anzar\\AppData\\Local\\Programs\\Python\\Python313\\python.exe" -m pip install numpy pandas matplotlib tensorflow keras torch torchvision scikit-learn opencv-python gymnasium optuna deap fastapi uvicorn requests transformers datasets ultralytics notebook',
+  },
+]
 
 async function copyToClipboard(text: string) {
   if (!navigator.clipboard?.writeText) {
@@ -62,7 +72,6 @@ export function PracticalLibrary() {
   const [query, setQuery] = useState('')
   const [activeFilter, setActiveFilter] = useState('All practicals')
   const [selectedRequirements, setSelectedRequirements] = useState<Practical | null>(null)
-  const [activeDownload, setActiveDownload] = useState<string | null>(null)
   const [copied, setCopied] = useState<string | null>(null)
   const [copyError, setCopyError] = useState<string | null>(null)
   const visiblePracticals = useMemo(() => practicals.filter((practical) => {
@@ -88,16 +97,6 @@ export function PracticalLibrary() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [selectedRequirements])
 
-  useEffect(() => {
-    if (!activeDownload) return
-    const onPointerDown = (event: PointerEvent) => {
-      if (event.target instanceof Element && !event.target.closest('.download-menu-wrap')) {
-        setActiveDownload(null)
-      }
-    }
-    document.addEventListener('pointerdown', onPointerDown)
-    return () => document.removeEventListener('pointerdown', onPointerDown)
-  }, [activeDownload])
 
   async function handleCopy(key: string, value: string) {
     setCopyError(null)
@@ -119,38 +118,35 @@ export function PracticalLibrary() {
           <span className="brand-copy"><strong>Applied Intelligence</strong><span>STUDENT RESOURCE LIBRARY</span></span>
         </a>
         <nav className="top-nav" aria-label="Main navigation">
+          <a href="#top">Home</a>
           <a className="nav-current" href="#practicals">Practicals</a>
           <a href="#about">About the lab</a>
         </nav>
-        <a className="source-link" href="/Codes.txt" download>
-          <FolderDown aria-hidden="true" /> <span>Source bundle</span> <ArrowUpRight aria-hidden="true" />
+        <a className="source-link" href="/Codes.txt" download="practical-codes.txt">
+          <FolderDown aria-hidden="true" /> <span>Download TXT</span> <ArrowDownToLine aria-hidden="true" />
         </a>
       </header>
 
       <section className="hero" id="top">
         <div className="hero-copy">
-          <div className="eyebrow"><span className="live-dot" /> ADVANCED ARTIFICIAL INTELLIGENCE <span className="eyebrow-divider">/</span> PRACTICALS
-          </div>
-          <h1>Learn by building.<br /><span>Keep every file.</span></h1>
-          <p className="hero-description">A working library of practicals, code and datasets from the Applied Intelligence course. Find a lab, download its source and start experimenting.</p>
-          <a className="hero-cta" href="#practicals">Explore practicals <ArrowDownToLine aria-hidden="true" /></a>
-        </div>
-        <div className="hero-art" aria-label="Course library overview">
-          <div className="art-topline"><span>LAB / OVERVIEW</span><span>AI / PRACTICALS</span></div>
-          <div className="art-orbit orbit-one" /><div className="art-orbit orbit-two" />
-          <div className="art-core"><BrainCircuit aria-hidden="true" /></div>
-          <div className="art-label label-one"><span className="art-label-dot" /> NEURAL NETWORKS</div>
-          <div className="art-label label-two"><span className="art-label-dot" /> MODEL LAB</div>
-          <div className="art-index"><span>13</span><span>PRACTICAL FILES</span></div>
-          <div className="art-bottomline"><span>BUILD / TRAIN / EVALUATE</span><Sparkles aria-hidden="true" /></div>
+          <div className="eyebrow">ADVANCED AI <span className="eyebrow-divider">/</span> PRACTICALS</div>
+          <h1>Practical files, <span>ready to download.</span></h1>
+          <p className="hero-description">Browse source code, notes, and ready-to-run practicals.</p>
         </div>
       </section>
 
-      <section className="metrics-strip" aria-label="Library summary">
-        <div className="metric"><span className="metric-number">13</span><span>source files</span></div>
-        <div className="metric"><span className="metric-number">{filters.length - 1}</span><span>practical categories</span></div>
-        <div className="metric"><span className="metric-number metric-live"><Check aria-hidden="true" /> Ready</span><span>downloads available</span></div>
-        <div className="metrics-note"><BookOpen aria-hidden="true" /><span>Course materials, organized for your next experiment.</span></div>
+      <section className="setup-commands" aria-labelledby="setup-title">
+        <div className="setup-heading"><span className="section-kicker">QUICK SETUP</span><h2 id="setup-title">Copy an install command</h2></div>
+        {installCommands.map((item) => (
+          <div className="setup-command" key={item.id}>
+            <div className="setup-command-copy"><span>{item.label}</span><code>{item.command}</code></div>
+            <button type="button" onClick={() => void handleCopy(item.id, item.command)} aria-label={`Copy ${item.label} command`}>
+              {copied === item.id ? <Check aria-hidden="true" /> : <Clipboard aria-hidden="true" />}
+              {copied === item.id ? 'Copied' : 'Copy'}
+            </button>
+          </div>
+        ))}
+        {copyError && <span className="copy-error" role="status">{copyError}</span>}
       </section>
 
       <section className="library-section" id="practicals">
@@ -179,27 +175,21 @@ export function PracticalLibrary() {
               </div>
               <div className="file-meta"><span className="topic-tag">{practical.topic}</span><span className="file-type">{practical.available ? 'PY · TXT · ZIP' : 'SOURCE MISSING'}</span></div>
               <div className="row-actions">
-                <div className="download-menu-wrap">
-                  <button
-                    className="download-action"
-                    type="button"
-                    onClick={() => practical.available && setActiveDownload(activeDownload === practical.id ? null : practical.id)}
-                    aria-label={practical.available ? `Download ${practical.title}` : `Code unavailable for ${practical.title}`}
-                    aria-expanded={activeDownload === practical.id}
-                    disabled={!practical.available}
-                  >
-                    <span>{practical.available ? 'Download' : 'Unavailable'}</span><ArrowDownToLine aria-hidden="true" />
-                  </button>
-                  {activeDownload === practical.id && practical.sourceFile && (
-                    <div className="download-options" role="group" aria-label={`Download options for Practical ${practical.id}`}>
-                      <a href={`/practicals/${practical.sourceFile}`} download={practical.sourceFile}><FileCode2 aria-hidden="true" /><span>Python Code <small>.py</small></span></a>
-                      <a href={`/practicals/${practical.code}.txt`} download={`${practical.code}.txt`}><FileCode2 aria-hidden="true" /><span>Text Code <small>.txt</small></span></a>
-                      <a href={`/downloads/${practical.code}.zip`} download={`${practical.code}.zip`}><FolderDown aria-hidden="true" /><span>Complete Practical <small>.zip</small></span></a>
-                    </div>
-                  )}
-                </div>
-                <button className="requirements-action" type="button" onClick={() => { setActiveDownload(null); setSelectedRequirements(practical) }} aria-label={`Requirements for Practical ${practical.id}`}>
-                  <span>Requirements</span><ListChecks aria-hidden="true" />
+                {practical.available && practical.sourceFile ? (
+                  <>
+                    <a className="download-action" href={`/practicals/${practical.sourceFile}`} download={practical.sourceFile} aria-label={`Download Python code for Practical ${practical.id}`}>
+                      <FileCode2 aria-hidden="true" /><span>Python</span>
+                    </a>
+                    <a className="download-action" href={`/practicals/${practical.code}.txt`} download={`${practical.code}.txt`} aria-label={`Download TXT notes for Practical ${practical.id}`}>
+                      <FileCode2 aria-hidden="true" /><span>TXT notes</span>
+                    </a>
+                    <a className="download-action requirements-file-action" href={requirementsHref} download="requirements.txt" aria-label={`Download requirements file for Practical ${practical.id}`}>
+                      <ListChecks aria-hidden="true" /><span>Requirements</span>
+                    </a>
+                  </>
+                ) : <span className="file-type">SOURCE MISSING</span>}
+                <button className="requirements-action" type="button" onClick={() => setSelectedRequirements(practical)} aria-label={`View requirements for Practical ${practical.id}`}>
+                  <span>Details</span><ListChecks aria-hidden="true" />
                 </button>
               </div>
             </article>
@@ -209,21 +199,9 @@ export function PracticalLibrary() {
       </section>
 
       <section className="about-band" id="about"><div className="about-icon"><Sparkles aria-hidden="true" /></div><div><span className="section-kicker">A NOTE FOR STUDENTS</span><h2>Your lab, ready when you are.</h2><p>Each practical download includes portable source code. Dataset links, install commands and step-by-step run instructions are available from Requirements.</p></div><a href="/Codes.txt" download>Get full source <ArrowDownToLine aria-hidden="true" /></a></section>
-      <section className="global-requirements" aria-labelledby="global-requirements-title">
-        <div>
-          <span className="section-kicker">ONE-TIME SETUP</span>
-          <h2 id="global-requirements-title">Global Python requirements</h2>
-          <p>Install the verified third-party libraries used across the available practicals.</p>
-        </div>
-        <div className="global-command">
-          <code>{globalInstallCommand}</code>
-          <button type="button" onClick={() => void handleCopy('global', globalInstallCommand)} aria-label="Copy global installation command">
-            {copied === 'global' ? <Check aria-hidden="true" /> : <Clipboard aria-hidden="true" />}
-            {copied === 'global' ? 'Copied' : 'Copy'}
-          </button>
-          <a href={requirementsHref} download="requirements.txt">Download requirements.txt <ArrowDownToLine aria-hidden="true" /></a>
-          {copyError && <span className="copy-error" role="status">{copyError}</span>}
-        </div>
+      <section className="global-requirements" aria-label="Requirements file download">
+        <div><span className="section-kicker">DEPENDENCIES</span><h2>Prefer the requirements file?</h2></div>
+        <a className="requirements-download" href={requirementsHref} download="requirements.txt">Download requirements.txt <ArrowDownToLine aria-hidden="true" /></a>
       </section>
       <footer className="site-footer"><a className="footer-brand" href="#top">APPLIED INTELLIGENCE <span>·</span> PRACTICAL RESOURCE LIBRARY</a><span>Built for curious minds.</span></footer>
 
