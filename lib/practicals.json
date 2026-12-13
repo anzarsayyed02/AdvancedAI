@@ -1,0 +1,348 @@
+{
+  "globalDependencies": [
+    "accelerate>=1.1.0",
+    "deap",
+    "datasets",
+    "fastapi",
+    "gymnasium",
+    "joblib",
+    "matplotlib",
+    "numpy",
+    "opencv-python",
+    "optuna",
+    "pandas",
+    "pydantic",
+    "requests",
+    "scikit-learn",
+    "scipy",
+    "tensorflow",
+    "torch",
+    "transformers",
+    "ultralytics",
+    "uvicorn[standard]"
+  ],
+  "practicals": [
+    {
+      "id": "1A",
+      "title": "CNN & RNN with TensorFlow",
+      "topic": "Deep learning",
+      "category": "Deep learning",
+      "description": "Build convolutional and recurrent networks for handwritten digit recognition.",
+      "sourceFile": "P1a.py",
+      "code": "P1a",
+      "available": true,
+      "dependencies": ["numpy", "matplotlib", "tensorflow", "scikit-learn"],
+      "datasets": [
+        {
+          "name": "mnist.npz",
+          "description": "MNIST handwritten digit dataset.",
+          "downloadUrl": "/datasets/mnist.npz",
+          "sourceUrl": "https://storage.googleapis.com/tensorflow/tf-keras-datasets/mnist.npz",
+          "includedInZip": true
+        }
+      ],
+      "automaticDownloads": [],
+      "additionalRequirements": ["Python 3.10 or later."],
+      "steps": ["Download and extract the ZIP, or place mnist.npz beside the script.", "Install dependencies with the command above.", "Run python P1a.py."],
+      "gpu": "Optional. A CUDA-compatible GPU can shorten CNN/LSTM training; CPU execution is supported.",
+      "timeEstimate": "10–30 minutes on a typical CPU; estimate varies with hardware."
+    },
+    {
+      "id": "1B",
+      "title": "NLP sentiment analysis",
+      "topic": "Natural language",
+      "category": "NLP",
+      "description": "Train text classifiers on toy examples and the IMDB movie review dataset.",
+      "sourceFile": "P1b.py",
+      "code": "P1b",
+      "available": true,
+      "dependencies": ["numpy", "pandas", "matplotlib", "tensorflow", "scikit-learn"],
+      "datasets": [
+        {
+          "name": "IMDB-Dataset.csv",
+          "description": "IMDB sentiment review CSV (large; linked externally rather than hosted here).",
+          "downloadUrl": "https://raw.githubusercontent.com/Ankit152/IMDB-sentiment-analysis/master/IMDB-Dataset.csv",
+          "includedInZip": false
+        }
+      ],
+      "automaticDownloads": ["If IMDB-Dataset.csv is missing beside the script, the code downloads it from the dataset URL."],
+      "additionalRequirements": ["Python 3.10 or later.", "The IMDB CSV is approximately 66 MB; allow enough disk space."],
+      "steps": ["Download and extract the ZIP.", "Install dependencies with the command above.", "Run python P1b.py; the script fetches IMDB-Dataset.csv if it is not present."],
+      "gpu": "Recommended for faster TensorFlow model training; CPU execution is supported but slower.",
+      "timeEstimate": "20–60 minutes on a typical CPU; estimate varies with hardware and download speed."
+    },
+    {
+      "id": "2A",
+      "title": "Transformer chatbot",
+      "topic": "Natural language",
+      "category": "NLP",
+      "description": "Explore BERT question answering and build an intent-based Transformer chatbot.",
+      "sourceFile": "P2a.py",
+      "code": "P2a",
+      "available": true,
+      "dependencies": ["numpy", "torch", "transformers", "tensorflow"],
+      "datasets": [
+        {
+          "name": "intents.json",
+          "description": "Custom chatbot intents included with this library and the practical ZIP.",
+          "downloadUrl": "/datasets/intents.json",
+          "includedInZip": true
+        }
+      ],
+      "automaticDownloads": ["The deepset/bert-base-cased-squad2 model and tokenizer are downloaded from Hugging Face on first use."],
+      "additionalRequirements": ["Python 3.10 or later.", "An internet connection and several GB of free space may be needed for the model cache."],
+      "steps": ["Download and extract the ZIP, keeping intents.json beside the script.", "Install dependencies with the command above.", "Run python P2a.py."],
+      "gpu": "Recommended for BERT inference and training. CPU is supported but model download/inference can be slow.",
+      "timeEstimate": "10–40 minutes for first run, including model download; estimate varies with hardware and network."
+    },
+    {
+      "id": "2B",
+      "title": "Collaborative filtering",
+      "topic": "Recommendation systems",
+      "category": "Deep learning",
+      "description": "Create a recommender and predict unrated items from user preferences.",
+      "sourceFile": "P2b.py",
+      "code": "P2b",
+      "available": true,
+      "dependencies": ["numpy", "pandas", "matplotlib", "tensorflow", "scikit-learn"],
+      "datasets": [
+        {
+          "name": "u.data (MovieLens 100K)",
+          "description": "MovieLens ratings file.",
+          "downloadUrl": "/datasets/u.data",
+          "sourceUrl": "https://files.grouplens.org/datasets/movielens/ml-100k/u.data",
+          "includedInZip": true
+        }
+      ],
+      "automaticDownloads": ["The script downloads the MovieLens file if u.data is not beside the script."],
+      "additionalRequirements": ["Python 3.10 or later."],
+      "steps": ["Download and extract the ZIP, keeping u.data beside the script.", "Install dependencies with the command above.", "Run python P2b.py."],
+      "gpu": "Optional. A GPU may reduce TensorFlow training time.",
+      "timeEstimate": "5–20 minutes on a typical CPU; estimate varies with hardware."
+    },
+    {
+      "id": "3",
+      "title": "Object detection & segmentation",
+      "topic": "Computer vision",
+      "category": "Computer vision",
+      "description": "Compare CNN, U-Net and YOLO approaches to visual recognition.",
+      "sourceFile": "P3A.py",
+      "code": "P3A",
+      "available": true,
+      "dependencies": ["numpy", "matplotlib", "opencv-python", "tensorflow", "ultralytics"],
+      "datasets": [
+        {
+          "name": "bus.jpg",
+          "description": "YOLO sample image.",
+          "downloadUrl": "/datasets/bus.jpg",
+          "sourceUrl": "https://ultralytics.com/images/bus.jpg",
+          "includedInZip": true
+        }
+      ],
+      "automaticDownloads": ["Ultralytics downloads yolo11n.pt when the model is missing. The portable script uses the local bus.jpg when available and otherwise uses the sample image URL."],
+      "additionalRequirements": ["Python 3.10 or later.", "YOLO model weights require several MB of cache space."],
+      "steps": ["Download and extract the ZIP, keeping bus.jpg beside the script.", "Install dependencies with the command above.", "Run python P3A.py; allow the first-run model download."],
+      "gpu": "Recommended for training the CNN/U-Net and YOLO inference; CPU execution may take substantially longer.",
+      "timeEstimate": "30–90 minutes on CPU; estimate varies considerably with hardware."
+    },
+    {
+      "id": "4",
+      "title": "Generative adversarial networks",
+      "topic": "Generative AI",
+      "category": "Generative AI",
+      "description": "Train a generator and discriminator to create realistic fashion images.",
+      "sourceFile": "P4.py",
+      "code": "P4",
+      "available": true,
+      "dependencies": ["numpy", "matplotlib", "tensorflow"],
+      "datasets": [],
+      "automaticDownloads": ["Fashion-MNIST is downloaded automatically by TensorFlow/Keras on first run."],
+      "additionalRequirements": ["Python 3.10 or later.", "Internet access for the initial dataset download."],
+      "steps": ["Install dependencies with the command above.", "Run python P4.py and allow TensorFlow to download Fashion-MNIST."],
+      "gpu": "Recommended for GAN training. CPU is supported but training may be slow.",
+      "timeEstimate": "20–60 minutes on a typical CPU; estimate varies with hardware."
+    },
+    {
+      "id": "5",
+      "title": "Reinforcement learning",
+      "topic": "Decision making",
+      "category": "Reinforcement learning",
+      "description": "Solve Taxi and CartPole environments with Q-learning and a deep Q-network.",
+      "sourceFile": "P5.py",
+      "code": "P5",
+      "available": true,
+      "dependencies": ["numpy", "matplotlib", "gymnasium", "torch"],
+      "datasets": [],
+      "automaticDownloads": ["Taxi and CartPole are Gymnasium environments created by the script; no external dataset is downloaded."],
+      "additionalRequirements": ["Python 3.10 or later.", "For optional environment rendering, install Gymnasium's toy-text/classic-control extras: python -m pip install \"gymnasium[toy-text,classic-control]\"."],
+      "steps": ["Install dependencies with the command above.", "Run python P5.py."],
+      "gpu": "Optional. CPU is suitable for these small environments.",
+      "timeEstimate": "5–20 minutes on a typical computer; estimate varies with hardware."
+    },
+    {
+      "id": "6A",
+      "title": "Transfer learning",
+      "topic": "Computer vision",
+      "category": "Computer vision",
+      "description": "Compare transfer-learning strategies on MNIST and flower photos.",
+      "sourceFile": "P6A.py",
+      "code": "P6A",
+      "available": true,
+      "dependencies": ["numpy", "matplotlib", "tensorflow"],
+      "datasets": [
+        {
+          "name": "mnist.npz",
+          "description": "Optional local MNIST file; TensorFlow also downloads it automatically when absent.",
+          "downloadUrl": "/datasets/mnist.npz",
+          "sourceUrl": "https://storage.googleapis.com/tensorflow/tf-keras-datasets/mnist.npz",
+          "includedInZip": true
+        },
+        {
+          "name": "flower_photos.tgz",
+          "description": "Flower photos archive (large; use the external download rather than hosting it here).",
+          "downloadUrl": "https://storage.googleapis.com/download.tensorflow.org/example_images/flower_photos.tgz",
+          "includedInZip": false
+        }
+      ],
+      "automaticDownloads": ["MNIST falls back to TensorFlow/Keras automatic download. The flower dataset is fetched automatically and cached by Keras when needed."],
+      "additionalRequirements": ["Python 3.10 or later.", "The flower photos archive is approximately 229 MB; allow disk space for the extracted images too."],
+      "steps": ["Download and extract the ZIP.", "Install dependencies with the command above.", "Run python P6A.py; the script downloads/caches datasets when needed."],
+      "gpu": "Strongly recommended for MobileNetV2 training/fine-tuning. CPU execution can take a long time.",
+      "timeEstimate": "30–120 minutes on CPU; estimate varies considerably with hardware."
+    },
+    {
+      "id": "6B",
+      "title": "Time series forecasting",
+      "topic": "Forecasting",
+      "category": "Deep learning",
+      "description": "Forecast daily temperatures and identify anomalous observations.",
+      "sourceFile": "P6B.py",
+      "code": "P6B",
+      "available": true,
+      "dependencies": ["numpy", "pandas", "matplotlib", "tensorflow", "scikit-learn"],
+      "datasets": [
+        {
+          "name": "daily-min-temperatures.csv",
+          "description": "Daily minimum temperatures dataset.",
+          "downloadUrl": "/datasets/daily-min-temperatures.csv",
+          "sourceUrl": "https://raw.githubusercontent.com/jbrownlee/Datasets/master/daily-min-temperatures.csv",
+          "includedInZip": true
+        }
+      ],
+      "automaticDownloads": ["The script fetches daily-min-temperatures.csv if it is not beside the script."],
+      "additionalRequirements": ["Python 3.10 or later."],
+      "steps": ["Download and extract the ZIP, keeping daily-min-temperatures.csv beside the script.", "Install dependencies with the command above.", "Run python P6B.py."],
+      "gpu": "Optional. CPU is suitable for this dataset and model size.",
+      "timeEstimate": "5–20 minutes on a typical computer; estimate varies with hardware."
+    },
+    {
+      "id": "7",
+      "title": "ML pipeline & model selection",
+      "topic": "Model optimization",
+      "category": "Model optimization",
+      "description": "Build a Titanic classification pipeline with automated feature engineering and model selection.",
+      "sourceFile": "P7.py",
+      "code": "P7",
+      "available": true,
+      "dependencies": ["numpy", "pandas", "matplotlib", "joblib", "scikit-learn"],
+      "datasets": [
+        {
+          "name": "titanic.csv",
+          "description": "Titanic passenger survival dataset.",
+          "downloadUrl": "/datasets/titanic.csv",
+          "sourceUrl": "https://raw.githubusercontent.com/datasciencedojo/datasets/master/titanic.csv",
+          "includedInZip": true
+        }
+      ],
+      "automaticDownloads": ["The script downloads Titanic data if titanic.csv is not beside the script."],
+      "additionalRequirements": ["Python 3.10 or later."],
+      "steps": ["Download and extract the ZIP, keeping titanic.csv beside the script.", "Install dependencies with the command above.", "Run python P7.py."],
+      "gpu": "Not needed; this scikit-learn workflow runs on CPU.",
+      "timeEstimate": "2–10 minutes on a typical computer; estimate varies with hardware."
+    },
+    {
+      "id": "8",
+      "title": "Hyperparameter optimization",
+      "topic": "Model optimization",
+      "category": "Model optimization",
+      "description": "Compare Bayesian optimization and evolutionary search on the built-in Breast Cancer dataset.",
+      "sourceFile": "P8.py",
+      "code": "P8",
+      "available": true,
+      "dependencies": ["numpy", "pandas", "matplotlib", "optuna", "deap", "scikit-learn", "scipy"],
+      "datasets": [],
+      "automaticDownloads": [],
+      "additionalRequirements": ["Python 3.10 or later."],
+      "steps": ["Install dependencies with the command above.", "Run python P8.py; scikit-learn loads the Breast Cancer dataset."],
+      "gpu": "Not needed; scikit-learn runs on CPU.",
+      "timeEstimate": "5–30 minutes on a typical computer; estimate varies with search workload."
+    },
+    {
+      "id": "9",
+      "title": "Model deployment with containers and cloud",
+      "topic": "Deployment",
+      "category": "Model optimization",
+      "description": "Train an Iris classifier, create a FastAPI service, and explore local/container deployment.",
+      "sourceFile": "P9a.py",
+      "code": "P9a",
+      "available": true,
+      "dependencies": ["joblib", "requests", "scikit-learn", "numpy", "fastapi", "uvicorn[standard]", "pydantic"],
+      "datasets": [],
+      "automaticDownloads": ["Iris is loaded from scikit-learn's built-in dataset; no manual dataset download is required."],
+      "additionalRequirements": ["Python 3.10 or later.", "Docker Desktop is required only for container build/run steps.", "Google Cloud CLI is required only for optional Cloud Run deployment; a Google Cloud project and billing account may be required and cloud services can incur charges."],
+      "steps": ["Local FastAPI: install dependencies, run python P9a.py, then open http://127.0.0.1:8000/docs (the script creates iris_app/ and starts a local server).", "Docker Desktop: from the generated iris_app directory, run docker build -t iris-api . then docker run --rm -p 8080:8080 iris-api; test http://localhost:8080/docs.", "Optional Google Cloud: configure gcloud with a project and billing, then from iris_app run gcloud run deploy iris-api --source . --region REGION --allow-unauthenticated. Replace REGION with a supported region. Review costs and access settings before deployment."],
+      "gpu": "Not needed; the Iris model is a small scikit-learn model.",
+      "timeEstimate": "5–15 minutes locally; container/cloud setup adds time and is environment-dependent."
+    },
+    {
+      "id": "10A",
+      "title": "Generative models for text (Char-LSTM & GPT-2)",
+      "topic": "Generative AI",
+      "category": "Generative AI",
+      "description": "Train a character-level LSTM and fine-tune GPT-2 on the Tiny Shakespeare corpus.",
+      "sourceFile": "P10.py",
+      "code": "P10",
+      "available": true,
+      "dependencies": ["numpy", "matplotlib", "tensorflow", "torch", "transformers", "datasets", "accelerate>=1.1.0"],
+      "datasets": [
+        {
+          "name": "tinyshakespeare.txt",
+          "description": "Tiny Shakespeare training corpus.",
+          "downloadUrl": "/datasets/tinyshakespeare.txt",
+          "sourceUrl": "https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt",
+          "includedInZip": true
+        }
+      ],
+      "automaticDownloads": ["The GPT-2 tokenizer/model is downloaded from Hugging Face on first use; the code also downloads tinyshakespeare.txt if it is absent."],
+      "additionalRequirements": ["Python 3.10 or later.", "Several GB of free storage may be needed for model caches and generated checkpoints.", "GPT-2 fine-tuning requires a compatible Accelerate installation; it is included in the practical dependencies."],
+      "steps": ["Download and extract the ZIP, keeping tinyshakespeare.txt beside the script.", "Install dependencies with the command above.", "Run python P10.py; allow first-run GPT-2 model downloads."],
+      "gpu": "Strongly recommended for GPT-2 fine-tuning. CPU may take several hours and require substantial memory.",
+      "timeEstimate": "1–4 hours on CPU or roughly 20–90 minutes on a suitable GPU; estimate varies significantly with hardware."
+    },
+    {
+      "id": "10B",
+      "title": "Practical 10B source unavailable",
+      "topic": "Source file missing",
+      "category": "Deep learning",
+      "description": "The suggested mapping lists MNIST, but no Practical 10B Python source was found in the supplied files.",
+      "sourceFile": null,
+      "code": "P10B",
+      "available": false,
+      "dependencies": [],
+      "datasets": [
+        {
+          "name": "MNIST",
+          "description": "Listed in the supplied mapping; dependency and code usage cannot be verified without the missing Practical 10B script.",
+          "downloadUrl": "/datasets/mnist.npz",
+          "sourceUrl": "https://storage.googleapis.com/tensorflow/tf-keras-datasets/mnist.npz",
+          "includedInZip": false
+        }
+      ],
+      "automaticDownloads": [],
+      "additionalRequirements": ["The Practical 10B source file is missing; no code or dependencies have been invented."],
+      "steps": ["Download MNIST if needed using the dataset button.", "A runnable Practical 10B cannot be provided until its original Python source is supplied."],
+      "gpu": "",
+      "timeEstimate": "Not available because the source file is missing."
+    }
+  ]
+}

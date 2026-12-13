@@ -1,0 +1,9555 @@
+
+
+===== Practical 1A: P1a.py =====
+
+# Download mnist.npz into this practical folder or use the website download.
+# Run this portable copy from any directory; data paths are relative to this script. 
+
+import os as _practical_os
+_practical_os.chdir(_practical_os.path.dirname(_practical_os.path.abspath(__file__)))
+
+import numpy as np
+import matplotlib.pyplot as plt
+import tensorflow as tf
+from tensorflow import keras
+from tensorflow.keras import layers
+from sklearn.metrics import confusion_matrix, classification_report
+
+tf.random.set_seed(42)
+np.random.seed(42)
+
+print("TensorFlow Version:", tf.__version__)
+
+# Load MNIST Dataset
+with np.load("mnist.npz") as data:
+    x_train = data["x_train"]
+    y_train = data["y_train"]
+    x_test = data["x_test"]
+    y_test = data["y_test"]
+
+print("Training Data:", x_train.shape)
+print("Testing Data:", x_test.shape)
+
+# Normalize Images
+x_train = (x_train / 255.0).astype("float32")[..., np.newaxis]
+x_test = (x_test / 255.0).astype("float32")[..., np.newaxis]
+
+# Display Sample Images
+fig, ax = plt.subplots(1, 8, figsize=(12, 2))
+
+for i in range(8):
+    ax[i].imshow(x_train[i].squeeze(), cmap="gray")
+    ax[i].set_title(y_train[i])
+    ax[i].axis("off")
+
+plt.suptitle("Sample Training Images")
+plt.show()
+
+# PART A: CNN Model
+
+cnn = keras.Sequential([
+    keras.Input(shape=(28, 28, 1)),
+    layers.Conv2D(32, (3, 3), activation="relu"),
+    layers.MaxPooling2D((2, 2)),
+    layers.Conv2D(64, (3, 3), activation="relu"),
+    layers.MaxPooling2D((2, 2)),
+    layers.Flatten(),
+    layers.Dropout(0.3),
+    layers.Dense(64, activation="relu"),
+    layers.Dense(10, activation="softmax")
+], name="mnist_cnn")
+
+cnn.summary()
+
+cnn.compile(
+    optimizer="adam",
+    loss="sparse_categorical_crossentropy",
+    metrics=["accuracy"]
+)
+
+history = cnn.fit(
+    x_train, y_train,
+    epochs=5,
+    batch_size=128,
+    validation_split=0.1,
+    verbose=2
+)
+
+# Evaluate CNN
+test_loss, test_acc = cnn.evaluate(
+    x_test, y_test, verbose=0
+)
+
+print("CNN Test Loss:", test_loss)
+print("CNN Test Accuracy:", test_acc)
+
+# Training and Validation Graphs
+fig, ax = plt.subplots(1, 2, figsize=(11, 3.5))
+
+ax[0].plot(history.history["loss"], "o-", label="Training")
+ax[0].plot(history.history["val_loss"], "o-", label="Validation")
+ax[0].set_title("Loss")
+ax[0].set_xlabel("Epoch")
+ax[0].legend()
+
+ax[1].plot(history.history["accuracy"], "o-", label="Training")
+ax[1].plot(history.history["val_accuracy"], "o-", label="Validation")
+ax[1].set_title("Accuracy")
+ax[1].set_xlabel("Epoch")
+ax[1].legend()
+
+plt.tight_layout()
+plt.show()
+
+# Predict Handwritten Digits
+predictions = cnn.predict(x_test, verbose=0)
+pred_labels = predictions.argmax(axis=1)
+
+fig, ax = plt.subplots(1, 8, figsize=(13, 2.2))
+
+for i in range(8):
+    ax[i].imshow(x_test[i].squeeze(), cmap="gray")
+    ax[i].set_title(
+        f"P:{pred_labels[i]} / A:{y_test[i]}"
+    )
+    ax[i].axis("off")
+
+plt.suptitle("CNN Predictions")
+plt.show()
+
+# Classification Report
+print(classification_report(y_test, pred_labels, digits=4))
+
+# Confusion Matrix
+cm = confusion_matrix(y_test, pred_labels)
+
+plt.figure(figsize=(5.5, 4.5))
+plt.imshow(cm, cmap="Blues")
+plt.colorbar()
+plt.xticks(range(10))
+plt.yticks(range(10))
+plt.xlabel("Predicted")
+plt.ylabel("Actual")
+plt.title("CNN Confusion Matrix")
+plt.show()
+
+# PART B: RNN / LSTM Model
+
+x_train_seq = x_train.squeeze(-1)
+x_test_seq = x_test.squeeze(-1)
+
+rnn = keras.Sequential([
+    keras.Input(shape=(28, 28)),
+    layers.LSTM(128, return_sequences=True),
+    layers.LSTM(64),
+    layers.Dense(64, activation="relu"),
+    layers.Dense(10, activation="softmax")
+], name="mnist_lstm")
+
+rnn.summary()
+
+rnn.compile(
+    optimizer="adam",
+    loss="sparse_categorical_crossentropy",
+    metrics=["accuracy"]
+)
+
+rnn_history = rnn.fit(
+    x_train_seq, y_train,
+    epochs=3,
+    batch_size=128,
+    validation_split=0.1,
+    verbose=2
+)
+
+# Evaluate RNN
+rnn_loss, rnn_acc = rnn.evaluate(
+    x_test_seq, y_test, verbose=0
+)
+
+# Final Comparison
+print("\n----- FINAL RESULTS -----")
+print(f"CNN Accuracy: {test_acc * 100:.2f}%")
+print(f"LSTM Accuracy: {rnn_acc * 100:.2f}%")
+print("CNN Parameters:", cnn.count_params())
+print("LSTM Parameters:", rnn.count_params())
+
+
+===== Practical 1B: P1b.py =====
+
+
+print("Practical 1b Started...", flush=True)
+
+import os as _practical_os
+_practical_os.chdir(_practical_os.path.dirname(_practical_os.path.abspath(__file__)))
+
+import os
+import re
+import string
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import tensorflow as tf
+
+from tensorflow import keras
+from tensorflow.keras import layers
+from sklearn.model_selection import train_test_split
+
+tf.random.set_seed(42)
+np.random.seed(42)
+
+print("All Libraries Loaded")
+print("TensorFlow Version:", tf.__version__)
+
+# ==========================================
+# PART A: TOY SENTIMENT MODEL
+# ==========================================
+
+print("\n===== PART A: TOY SENTIMENT MODEL =====")
+
+texts = [
+    "I love this product",
+    "This is the worst movie",
+    "I am so happy",
+    "I hate this book",
+    "What a great day",
+    "I am very disappointed"
+]
+
+labels = np.array([1, 0, 1, 0, 1, 0])
+
+# Text Vectorization
+vectorizer = layers.TextVectorization(
+    output_mode="int",
+    output_sequence_length=5
+)
+
+vectorizer.adapt(texts)
+
+print("Vocabulary:", vectorizer.get_vocabulary())
+
+padded = vectorizer(tf.constant(texts))
+
+print("\nPadded Sequences:")
+print(padded.numpy())
+
+vocab_size = vectorizer.vocabulary_size()
+
+# Build Toy Model
+toy = keras.Sequential([
+    keras.Input(shape=(5,)),
+    layers.Embedding(vocab_size, 8),
+    layers.Flatten(),
+    layers.Dense(6, activation="relu"),
+    layers.Dense(1, activation="sigmoid")
+])
+
+toy.compile(
+    loss="binary_crossentropy",
+    optimizer="adam",
+    metrics=["accuracy"]
+)
+
+print("\nTraining Toy Model...")
+
+h = toy.fit(
+    padded,
+    labels,
+    epochs=100,
+    verbose=0
+)
+
+print("Training Accuracy:", h.history["accuracy"][-1])
+print("Training Loss:", h.history["loss"][-1])
+
+# Test Sentences
+test_texts = [
+    "I love this product",
+    "worst movie",
+    "I am so happy",
+    "I hate this book",
+    "great day",
+    "I am very disappointed",
+    "so happy",
+    "What a worst day"
+]
+
+predictions = toy.predict(
+    vectorizer(tf.constant(test_texts)),
+    verbose=0
+)
+
+print("\nToy Model Predictions:")
+
+for text, p in zip(test_texts, predictions):
+    sentiment = "Positive" if p[0] > 0.5 else "Negative"
+    print(f"{text} --> {sentiment} ({p[0]:.2f})")
+
+
+# ==========================================
+# PART B: IMDB SENTIMENT ANALYSIS
+# ==========================================
+
+print("\n===== PART B: IMDB SENTIMENT ANALYSIS =====")
+
+# Load Dataset
+csv = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    "IMDB-Dataset.csv"
+)
+
+url = (
+    "https://raw.githubusercontent.com/"
+    "Ankit152/IMDB-sentiment-analysis/"
+    "master/IMDB-Dataset.csv"
+)
+
+if not os.path.exists(csv):
+    print("Downloading IMDB Dataset...", flush=True)
+    df = pd.read_csv(url)
+    df.to_csv(csv, index=False)
+    print("Dataset Downloaded and Saved!")
+else:
+    df = pd.read_csv(csv)
+
+df["label"] = (
+    df["sentiment"] == "positive"
+).astype(int)
+
+print("\nDataset Shape:", df.shape)
+print(df["sentiment"].value_counts())
+
+print("\nSample Review:")
+print(df["review"][1][:400])
+
+# Split Dataset
+train_df, test_df = train_test_split(
+    df,
+    test_size=0.2,
+    random_state=42,
+    stratify=df["label"]
+)
+
+train_df, val_df = train_test_split(
+    train_df,
+    test_size=0.125,
+    random_state=42,
+    stratify=train_df["label"]
+)
+
+print("\nTraining Records:", len(train_df))
+print("Validation Records:", len(val_df))
+print("Testing Records:", len(test_df))
+
+batch_size = 32
+
+# Create TensorFlow Datasets
+def make_ds(d, shuffle=False):
+
+    ds = tf.data.Dataset.from_tensor_slices(
+        (
+            d["review"].astype(str).tolist(),
+            d["label"].values
+        )
+    )
+
+    if shuffle:
+        ds = ds.shuffle(10000, seed=42)
+
+    return ds.batch(batch_size)
+
+
+raw_train_ds = make_ds(train_df, True)
+raw_val_ds = make_ds(val_df)
+raw_test_ds = make_ds(test_df)
+
+# Text Preprocessing
+def custom_standardization(input_data):
+
+    lowercase = tf.strings.lower(input_data)
+
+    stripped_html = tf.strings.regex_replace(
+        lowercase, "<br />", " "
+    )
+
+    return tf.strings.regex_replace(
+        stripped_html,
+        "[%s]" % re.escape(string.punctuation),
+        ""
+    )
+
+
+max_features = 10000
+sequence_length = 250
+
+vectorize_layer = layers.TextVectorization(
+    standardize=custom_standardization,
+    max_tokens=max_features,
+    output_mode="int",
+    output_sequence_length=sequence_length
+)
+
+print("\nPreparing Vocabulary...", flush=True)
+
+vectorize_layer.adapt(
+    raw_train_ds.map(lambda x, y: x)
+)
+
+print(
+    "Vocabulary Size:",
+    vectorize_layer.vocabulary_size()
+)
+
+def vectorize_text(text, label):
+    return vectorize_layer(text), label
+
+
+AUTOTUNE = tf.data.AUTOTUNE
+
+train_ds = raw_train_ds.map(
+    vectorize_text
+).cache().prefetch(AUTOTUNE)
+
+val_ds = raw_val_ds.map(
+    vectorize_text
+).cache().prefetch(AUTOTUNE)
+
+test_ds = raw_test_ds.map(
+    vectorize_text
+).cache().prefetch(AUTOTUNE)
+
+# Build Sentiment Analysis Model
+model = keras.Sequential([
+    keras.Input(shape=(sequence_length,)),
+    layers.Embedding(max_features, 16),
+    layers.Dropout(0.2),
+    layers.GlobalAveragePooling1D(),
+    layers.Dropout(0.2),
+    layers.Dense(1, activation="sigmoid")
+])
+
+model.summary()
+
+model.compile(
+    loss="binary_crossentropy",
+    optimizer="adam",
+    metrics=["accuracy"]
+)
+
+print("\nTraining IMDB Model...", flush=True)
+
+history = model.fit(
+    train_ds,
+    validation_data=val_ds,
+    epochs=10,
+    verbose=2
+)
+
+# Evaluate Model
+loss, accuracy = model.evaluate(
+    test_ds,
+    verbose=0
+)
+
+print("\nIMDB Test Loss:", round(loss, 4))
+print("IMDB Test Accuracy:", round(accuracy, 4))
+
+# Plot Training Results
+fig, ax = plt.subplots(1, 2, figsize=(11, 4))
+
+ax[0].plot(
+    history.history["loss"],
+    label="Training Loss"
+)
+
+ax[0].plot(
+    history.history["val_loss"],
+    label="Validation Loss"
+)
+
+ax[0].set_title("Training and Validation Loss")
+ax[0].set_xlabel("Epochs")
+ax[0].legend()
+
+ax[1].plot(
+    history.history["accuracy"],
+    label="Training Accuracy"
+)
+
+ax[1].plot(
+    history.history["val_accuracy"],
+    label="Validation Accuracy"
+)
+
+ax[1].set_title("Training and Validation Accuracy")
+ax[1].set_xlabel("Epochs")
+ax[1].legend()
+
+plt.tight_layout()
+plt.show()
+
+# Export Model for Raw Text Prediction
+export_model = keras.Sequential([
+    keras.Input(shape=(1,), dtype="string"),
+    vectorize_layer,
+    model
+])
+
+export_model.compile(
+    loss="binary_crossentropy",
+    optimizer="adam",
+    metrics=["accuracy"]
+)
+
+raw_test_2d = raw_test_ds.map(
+    lambda x, y: (tf.expand_dims(x, -1), y)
+)
+
+print("\nExport Model Evaluation:")
+
+print(export_model.evaluate(
+    raw_test_2d,
+    return_dict=True,
+    verbose=0
+))
+
+# Predict Movie Reviews
+examples = [
+    "The movie was great!",
+    "The movie was okay.",
+    "The movie was terrible...",
+    "The movie was worse...",
+    "The movie was good...",
+    "An absolute masterpiece with brilliant acting",
+    "Boring, predictable and far too long"
+]
+
+scores = export_model.predict(
+    tf.constant([[x] for x in examples]),
+    verbose=0
+).ravel()
+
+print("\nIMDB Sentiment Predictions:")
+
+for text, score in zip(examples, scores):
+
+    sentiment = (
+        "Positive" if score >= 0.5 else "Negative"
+    )
+
+    print(f"{text} --> {sentiment} ({score:.3f})")
+
+
+# ==========================================
+# PART C: BIDIRECTIONAL LSTM
+# ==========================================
+
+print("\n===== PART C: BIDIRECTIONAL LSTM =====")
+
+lstm_model = keras.Sequential([
+    keras.Input(shape=(sequence_length,)),
+    layers.Embedding(
+        max_features,
+        32,
+        mask_zero=True
+    ),
+    layers.Bidirectional(layers.LSTM(32)),
+    layers.Dense(32, activation="relu"),
+    layers.Dropout(0.3),
+    layers.Dense(1, activation="sigmoid")
+])
+
+lstm_model.compile(
+    loss="binary_crossentropy",
+    optimizer="adam",
+    metrics=["accuracy"]
+)
+
+lstm_model.summary()
+
+print("\nTraining Bidirectional LSTM...", flush=True)
+
+lstm_hist = lstm_model.fit(
+    train_ds,
+    validation_data=val_ds,
+    epochs=2,
+    verbose=2
+)
+
+lstm_loss, lstm_accuracy = lstm_model.evaluate(
+    test_ds,
+    verbose=0
+)
+
+# Final Results
+print("\n========== FINAL RESULTS ==========")
+
+print(
+    f"Toy Model Accuracy: "
+    f"{h.history['accuracy'][-1] * 100:.2f}%"
+)
+
+print(
+    f"IMDB Model Accuracy: "
+    f"{accuracy * 100:.2f}%"
+)
+
+print(
+    f"Bidirectional LSTM Accuracy: "
+    f"{lstm_accuracy * 100:.2f}%"
+)
+
+print("===================================")
+
+print("\nPractical 1b Completed Successfully!")
+
+
+===== Practical 2A: P2a.py =====
+
+#P2 A : Chatbot using Transformer Models
+
+print("Practical 2a Started...", flush=True)
+
+import os as _practical_os
+_practical_os.chdir(_practical_os.path.dirname(_practical_os.path.abspath(__file__)))
+
+import os
+import json
+import random
+import numpy as np
+import torch
+
+# ==========================================
+# PART A: BERT QUESTION ANSWERING CHATBOT
+# ==========================================
+
+print("\n===== PART A: BERT CHATBOT =====")
+
+import transformers
+from transformers import AutoTokenizer
+from transformers import AutoModelForQuestionAnswering
+
+print("Transformers Version:", transformers.__version__)
+
+model_name = "deepset/bert-base-cased-squad2"
+
+print("Loading BERT Model...", flush=True)
+
+tokenizer = AutoTokenizer.from_pretrained(model_name)
+
+qa_model = AutoModelForQuestionAnswering.from_pretrained(
+    model_name
+)
+
+qa_model.eval()
+
+print("BERT Model Loaded Successfully!")
+
+# Context for Question Answering
+
+context = """
+The Bengal tiger was chosen as the national animal
+in a meeting of the Indian wildlife board in 1972
+and was adopted officially in April 1973.
+It was chosen over the Asiatic lion due to the wider
+presence of the tiger across India.
+
+Indian peacock was designated as the national bird
+of India in February 1963.
+
+Indian elephant is the largest terrestrial mammal
+in India and a cultural symbol throughout its range,
+appearing in various religious traditions and mythologies.
+
+Indian banyan is a large tree native to the Indian
+subcontinent and produces aerial roots from the branches
+which grow downwards, eventually becoming trunks.
+
+Mango is a large fruit tree with many varieties,
+believed to have originated in northeast India.
+
+Lotus is an aquatic plant adapted to grow in the flood
+plains. Lotus seeds can remain dormant and viable
+for many years, therefore the plant is regarded
+as a symbol of longevity.
+"""
+
+questions = [
+    "What is the National animal of India?",
+    "What is the National bird of India?",
+    "What is the largest terrestrial mammal in India?",
+    "Which tree produces aerial roots?",
+    "Which fruit originated in northeast India?",
+    "What is the symbol of longevity?"
+]
+
+print("\nEncoded First Question:")
+print(tokenizer.encode(questions[0]))
+
+
+# Updated BERT Chatbot Function
+
+def chatbot(question, context):
+
+    inputs = tokenizer(
+        question,
+        context,
+        return_tensors="pt",
+        truncation=True,
+        max_length=512
+    )
+
+    context_tokens = inputs.sequence_ids(0)
+
+    with torch.no_grad():
+        outputs = qa_model(**inputs)
+
+    start_probs = torch.softmax(
+        outputs.start_logits[0], dim=0
+    )
+
+    end_probs = torch.softmax(
+        outputs.end_logits[0], dim=0
+    )
+
+    candidates = [
+        (float(start_probs[s] * end_probs[e]), s, e)
+
+        for s in range(len(context_tokens))
+        if context_tokens[s] == 1
+
+        for e in range(
+            s, min(s + 30, len(context_tokens))
+        )
+        if context_tokens[e] == 1
+    ]
+
+    if not candidates:
+        return "Answer not found", 0.0
+
+    score, start, end = max(candidates)
+
+    answer = tokenizer.decode(
+        inputs["input_ids"][0][start:end + 1],
+        skip_special_tokens=True
+    )
+
+    return answer, score
+
+
+# Display BERT Results
+
+print("\n===== BERT CHATBOT RESULTS =====")
+
+for q in questions:
+
+    ans, score = chatbot(q, context)
+
+    print(f"Question: {q}")
+    print(f"Answer: {ans}")
+    print(f"Confidence: {score:.2f}\n")
+
+print("Part A Completed Successfully!")
+
+
+# ==========================================
+# PART B: TRANSFORMER INTENT CHATBOT
+# ==========================================
+
+print("\n===== PART B: INTENT CHATBOT =====")
+
+import tensorflow as tf
+from tensorflow import keras
+from tensorflow.keras import layers
+
+tf.random.set_seed(7)
+np.random.seed(7)
+random.seed(7)
+
+print("TensorFlow Version:", tf.__version__)
+
+
+# Load Dataset
+
+path = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    "intents.json"
+)
+
+print("Loading Dataset...", flush=True)
+
+if not os.path.exists(path):
+    raise FileNotFoundError(
+        "Place intents.json inside the AAI folder"
+    )
+
+with open(path, encoding="utf-8") as f:
+    intents = json.load(f)["intents"]
+
+sentences = []
+tags = []
+
+for it in intents:
+
+    for p in it["patterns"]:
+
+        sentences.append(p)
+        tags.append(it["tag"])
+
+classes = sorted(set(tags))
+
+tag2id = {
+    t: i for i, t in enumerate(classes)
+}
+
+y = np.array([
+    tag2id[t] for t in tags
+])
+
+print("Dataset Loaded Successfully!")
+print("\nIntents:", classes)
+print("Total Intents:", len(classes))
+print("Training Sentences:", len(sentences))
+
+
+# Text Vectorization
+
+MAX_LEN = 12
+
+vectorizer = layers.TextVectorization(
+    max_tokens=1000,
+    output_sequence_length=MAX_LEN
+)
+
+vectorizer.adapt(tf.constant(sentences))
+
+X = vectorizer(tf.constant(sentences)).numpy()
+
+VOCAB = vectorizer.vocabulary_size()
+
+print("Vocabulary Size:", VOCAB)
+print(sentences[0], "->", X[0])
+
+
+# Token and Position Embedding
+
+class TokenAndPositionEmbedding(layers.Layer):
+
+    def __init__(
+        self, maxlen, vocab_size, embed_dim, **kw
+    ):
+
+        super().__init__(**kw)
+
+        self.token_emb = layers.Embedding(
+            vocab_size, embed_dim
+        )
+
+        self.pos_emb = layers.Embedding(
+            maxlen, embed_dim
+        )
+
+    def call(self, x):
+
+        positions = tf.range(
+            start=0,
+            limit=tf.shape(x)[-1],
+            delta=1
+        )
+
+        return (
+            self.token_emb(x)
+            + self.pos_emb(positions)
+        )
+
+
+# Transformer Block
+
+class TransformerBlock(layers.Layer):
+
+    def __init__(
+        self, embed_dim, num_heads,
+        ff_dim, rate=0.1, **kw
+    ):
+
+        super().__init__(**kw)
+
+        self.att = layers.MultiHeadAttention(
+            num_heads=num_heads,
+            key_dim=embed_dim
+        )
+
+        self.ffn = keras.Sequential([
+            layers.Dense(ff_dim, activation="relu"),
+            layers.Dense(embed_dim)
+        ])
+
+        self.norm1 = layers.LayerNormalization(
+            epsilon=1e-6
+        )
+
+        self.norm2 = layers.LayerNormalization(
+            epsilon=1e-6
+        )
+
+        self.drop1 = layers.Dropout(rate)
+        self.drop2 = layers.Dropout(rate)
+
+    def call(self, x, training=False):
+
+        attn = self.att(x, x)
+
+        x = self.norm1(
+            x + self.drop1(
+                attn, training=training
+            )
+        )
+
+        return self.norm2(
+            x + self.drop2(
+                self.ffn(x),
+                training=training
+            )
+        )
+
+
+# Build Transformer Model
+
+print("\nBuilding Transformer Model...")
+
+EMBED = 32
+HEADS = 2
+FF = 64
+
+inputs = keras.Input(
+    shape=(MAX_LEN,),
+    dtype="int64"
+)
+
+x = TokenAndPositionEmbedding(
+    MAX_LEN, VOCAB, EMBED
+)(inputs)
+
+x = TransformerBlock(
+    EMBED, HEADS, FF
+)(x)
+
+x = layers.GlobalAveragePooling1D()(x)
+
+x = layers.Dropout(0.2)(x)
+
+x = layers.Dense(
+    32, activation="relu"
+)(x)
+
+outputs = layers.Dense(
+    len(classes),
+    activation="softmax"
+)(x)
+
+model = keras.Model(
+    inputs,
+    outputs,
+    name="transformer_intent_classifier"
+)
+
+model.summary()
+
+
+# Compile Model
+
+model.compile(
+    optimizer=keras.optimizers.Adam(1e-3),
+    loss="sparse_categorical_crossentropy",
+    metrics=["accuracy"]
+)
+
+
+# Train Model
+
+print("\nTraining Transformer Model...", flush=True)
+
+hist = model.fit(
+    X,
+    y,
+    epochs=150,
+    batch_size=16,
+    verbose=2
+)
+
+print("\nFinal Training Accuracy:",
+      round(hist.history["accuracy"][-1], 4))
+
+print("Final Training Loss:",
+      round(hist.history["loss"][-1], 4))
+
+
+# Evaluate on Unseen Questions
+
+test = [
+    ("hello there, anybody around?", "greeting"),
+    ("how much do I have to pay for the course", "fees"),
+    ("what is the procedure to join the college", "admission"),
+    ("is data science offered here", "courses"),
+    ("at what time does the college start", "timings"),
+    ("how long can I keep a library book", "library"),
+    ("when is the semester exam", "exam"),
+    ("do companies come for campus recruitment", "placement"),
+    ("give me your phone number", "contact"),
+    ("thanks for helping me", "thanks"),
+    ("ok bye", "goodbye"),
+    ("where can I download the hall ticket", "exam")
+]
+
+probs = model.predict(
+    vectorizer(tf.constant([t for t, _ in test])),
+    verbose=0
+)
+
+correct = 0
+
+print("\n===== UNSEEN QUESTIONS =====")
+
+for (q, true), p in zip(test, probs):
+
+    pred = classes[p.argmax()]
+
+    correct += pred == true
+
+    result = (
+        "OK" if pred == true
+        else "Expected " + true
+    )
+
+    print(
+        f"{q:<45} -> {pred:<10} "
+        f"({p.max():.2f}) {result}"
+    )
+
+print(
+    f"\nAccuracy on Unseen Questions: "
+    f"{correct}/{len(test)}"
+)
+
+
+# Chatbot Response Function
+
+responses = {
+    it["tag"]: it["responses"]
+    for it in intents
+}
+
+def chat(message, threshold=0.45):
+
+    p = model.predict(
+        vectorizer(tf.constant([message])),
+        verbose=0
+    )[0]
+
+    if p.max() < threshold:
+
+        return (
+            "Sorry, I did not understand. "
+            "Please ask about admissions, fees, "
+            "courses, exams, library or placements."
+        )
+
+    return random.choice(
+        responses[classes[p.argmax()]]
+    )
+
+
+# Sample Conversation
+
+conversation = [
+    "Hi",
+    "What courses do you offer?",
+    "how much are the fees for MSc IT?",
+    "when are the exams held?",
+    "what is the weather in Paris?",
+    "thank you",
+    "bye"
+]
+
+print("\n===== SAMPLE CONVERSATION =====")
+
+for m in conversation:
+
+    print("You    :", m)
+    print("Chatbot:", chat(m), "\n")
+
+
+# Final Results
+
+print("\n========== FINAL RESULTS ==========")
+
+print("Total Intents:", len(classes))
+print("Training Sentences:", len(sentences))
+print("Vocabulary Size:", VOCAB)
+print("Model Parameters:", model.count_params())
+
+print(
+    f"Training Accuracy: "
+    f"{hist.history['accuracy'][-1] * 100:.2f}%"
+)
+
+print(
+    f"Unseen Questions Accuracy: "
+    f"{correct / len(test) * 100:.2f}%"
+)
+
+print("===================================")
+
+
+# Interactive Chatbot
+
+print("\n===== INTERACTIVE CHATBOT =====")
+print("Type quit or exit to stop.")
+
+while True:
+
+    msg = input("You: ")
+
+    if msg.lower().strip() in ("quit", "exit"):
+        break
+
+    print("Chatbot:", chat(msg))
+
+
+print("\nThankyou...!")
+
+
+===== Practical 2B: P2b.py =====
+
+#P2 B : Recommendation System using Collaborative Filtering
+
+print("Practical 2b Started...", flush=True)
+
+import os as _practical_os
+_practical_os.chdir(_practical_os.path.dirname(_practical_os.path.abspath(__file__)))
+
+import os
+import urllib.request
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import tensorflow as tf
+
+from tensorflow import keras
+from tensorflow.keras import layers
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import mean_squared_error
+
+tf.random.set_seed(42)
+np.random.seed(42)
+
+print("All Libraries Loaded Successfully!")
+print("TensorFlow Version:", tf.__version__)
+
+
+# ==========================================
+# PART A: TOY RECOMMENDATION SYSTEM
+# ==========================================
+
+print("\n===== PART A: TOY RECOMMENDER =====")
+
+ratings = np.array([
+    [0, 0, 5.0],
+    [0, 1, 3.0],
+    [1, 0, 4.0],
+    [1, 2, 2.0],
+    [2, 1, 4.0],
+    [2, 2, 5.0]
+])
+
+num_users = int(ratings[:, 0].max()) + 1
+num_items = int(ratings[:, 1].max()) + 1
+
+embedding_size = 2
+
+user_input = keras.Input(
+    shape=(1,),
+    name="user"
+)
+
+item_input = keras.Input(
+    shape=(1,),
+    name="item"
+)
+
+user_embedding = layers.Embedding(
+    num_users,
+    embedding_size
+)(user_input)
+
+item_embedding = layers.Embedding(
+    num_items,
+    embedding_size
+)(item_input)
+
+dot_product = layers.Flatten()(
+    layers.Dot(axes=2)(
+        [user_embedding, item_embedding]
+    )
+)
+
+toy = keras.Model(
+    [user_input, item_input],
+    dot_product
+)
+
+toy.compile(
+    optimizer=keras.optimizers.Adam(0.05),
+    loss="mse"
+)
+
+X_users = ratings[:, 0].astype("int32")
+X_items = ratings[:, 1].astype("int32")
+y_ratings = ratings[:, 2].astype("float32")
+
+print("Training Toy Model...", flush=True)
+
+h = toy.fit(
+    [X_users, X_items],
+    y_ratings,
+    epochs=500,
+    verbose=0
+)
+
+print(
+    "Final Training MSE:",
+    round(h.history["loss"][-1], 4)
+)
+
+
+# Known Ratings
+
+print("\nKnown Ratings vs Fitted:")
+
+for u, i, r in ratings:
+
+    prediction = toy.predict(
+        [
+            np.array([int(u)]),
+            np.array([int(i)])
+        ],
+        verbose=0
+    ).item()
+
+    print(
+        f"User {int(u)} - Item {int(i)}: "
+        f"Actual {r:.0f}, Predicted {prediction:.2f}"
+    )
+
+
+# Predict Unrated Items
+
+print("\nPredictions for Unrated Pairs:")
+
+for u, i in [(0, 2), (1, 1), (2, 0)]:
+
+    prediction = toy.predict(
+        [np.array([u]), np.array([i])],
+        verbose=0
+    ).item()
+
+    print(
+        f"User {u} - Item {i}: "
+        f"Predicted {prediction:.2f}"
+    )
+
+print("\nPart A Completed Successfully!")
+
+
+# ==========================================
+# PART B: MOVIELENS 100K RECOMMENDER
+# ==========================================
+
+print("\n===== PART B: MOVIELENS 100K =====")
+
+
+# Load Dataset
+
+path = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    "u.data"
+)
+
+url = (
+    "https://files.grouplens.org/"
+    "datasets/movielens/ml-100k/u.data"
+)
+
+if not os.path.exists(path):
+
+    print("Downloading MovieLens Dataset...", flush=True)
+
+    urllib.request.urlretrieve(url, path)
+
+    print("Dataset Downloaded Successfully!")
+
+df = pd.read_csv(
+    path,
+    sep="\t",
+    names=[
+        "user_id",
+        "item_id",
+        "rating",
+        "timestamp"
+    ]
+)
+
+print("\nDataset Loaded Successfully!")
+
+print("\nFirst Five Records:")
+print(df.head())
+
+print("\nDataset Shape:", df.shape)
+
+print("\nRating Distribution:")
+print(df["rating"].value_counts().sort_index())
+
+
+# Map User and Item IDs
+
+user_ids = df["user_id"].unique()
+item_ids = df["item_id"].unique()
+
+user2idx = {
+    u: i for i, u in enumerate(user_ids)
+}
+
+item2idx = {
+    m: i for i, m in enumerate(item_ids)
+}
+
+idx2item = {
+    i: m for m, i in item2idx.items()
+}
+
+df["user"] = df["user_id"].map(user2idx)
+df["item"] = df["item_id"].map(item2idx)
+
+num_users = len(user2idx)
+num_items = len(item2idx)
+
+sparsity = 1 - len(df) / (
+    num_users * num_items
+)
+
+print("\nTotal Users:", num_users)
+print("Total Movies:", num_items)
+print(f"Sparsity: {sparsity:.4f}")
+
+
+# Split Dataset
+
+train, test = train_test_split(
+    df,
+    test_size=0.2,
+    random_state=42
+)
+
+train_df, val_df = train_test_split(
+    train,
+    test_size=0.1,
+    random_state=42
+)
+
+X_train = [
+    train_df["user"].values,
+    train_df["item"].values
+]
+
+y_train = train_df["rating"].values.astype(
+    "float32"
+)
+
+X_val = [
+    val_df["user"].values,
+    val_df["item"].values
+]
+
+y_val = val_df["rating"].values.astype(
+    "float32"
+)
+
+X_test = [
+    test["user"].values,
+    test["item"].values
+]
+
+y_test = test["rating"].values.astype(
+    "float32"
+)
+
+print("\nTraining Records:", len(train_df))
+print("Validation Records:", len(val_df))
+print("Testing Records:", len(test))
+
+
+# Build Recommendation Model
+
+def build_model(
+    embedding_size=32,
+    l2=1e-4,
+    with_bias=True
+):
+
+    u_in = keras.Input(
+        shape=(1,),
+        name="user"
+    )
+
+    i_in = keras.Input(
+        shape=(1,),
+        name="item"
+    )
+
+    reg = keras.regularizers.l2(l2)
+
+    u_vec = layers.Flatten()(
+        layers.Embedding(
+            num_users,
+            embedding_size,
+            embeddings_initializer="he_normal",
+            embeddings_regularizer=reg,
+            name="user_embedding"
+        )(u_in)
+    )
+
+    i_vec = layers.Flatten()(
+        layers.Embedding(
+            num_items,
+            embedding_size,
+            embeddings_initializer="he_normal",
+            embeddings_regularizer=reg,
+            name="item_embedding"
+        )(i_in)
+    )
+
+    out = layers.Dot(axes=1)(
+        [u_vec, i_vec]
+    )
+
+    if with_bias:
+
+        u_b = layers.Flatten()(
+            layers.Embedding(
+                num_users, 1
+            )(u_in)
+        )
+
+        i_b = layers.Flatten()(
+            layers.Embedding(
+                num_items, 1
+            )(i_in)
+        )
+
+        out = layers.Add()(
+            [out, u_b, i_b]
+        )
+
+        out = layers.Lambda(
+            lambda t: t + float(y_train.mean())
+        )(out)
+
+    return keras.Model(
+        [u_in, i_in],
+        out
+    )
+
+
+model = build_model()
+
+model.summary()
+
+
+# Compile Model
+
+model.compile(
+    optimizer=keras.optimizers.Adam(1e-3),
+    loss="mse",
+    metrics=[
+        keras.metrics.RootMeanSquaredError(
+            name="rmse"
+        )
+    ]
+)
+
+early = keras.callbacks.EarlyStopping(
+    monitor="val_rmse",
+    patience=3,
+    restore_best_weights=True
+)
+
+
+# Train MovieLens Model
+
+print("\nTraining MovieLens Model...", flush=True)
+
+history = model.fit(
+    X_train,
+    y_train,
+    validation_data=(X_val, y_val),
+    epochs=30,
+    batch_size=1024,
+    callbacks=[early],
+    verbose=2
+)
+
+
+# Training and Validation Graph
+
+plt.figure(figsize=(8, 4.5))
+
+plt.plot(
+    history.history["rmse"],
+    label="Training RMSE"
+)
+
+plt.plot(
+    history.history["val_rmse"],
+    label="Validation RMSE"
+)
+
+plt.xlabel("Epoch")
+plt.ylabel("RMSE")
+plt.title("Training vs Validation RMSE")
+plt.legend()
+plt.grid(True)
+plt.tight_layout()
+
+plt.show()
+
+
+# Evaluate Model
+
+print("\n===== MODEL EVALUATION =====")
+
+pred_test = model.predict(
+    X_test,
+    batch_size=4096,
+    verbose=0
+).ravel().clip(1, 5)
+
+rmse = np.sqrt(
+    mean_squared_error(y_test, pred_test)
+)
+
+baseline = np.sqrt(
+    mean_squared_error(
+        y_test,
+        np.full_like(y_test, y_train.mean())
+    )
+)
+
+mae = np.abs(y_test - pred_test).mean()
+
+print(f"Test RMSE: {rmse:.4f}")
+print(f"Baseline RMSE: {baseline:.4f}")
+print(f"Test MAE: {mae:.4f}")
+
+
+# Sample Predictions
+
+print("\nSample Predictions:")
+
+sample = pd.DataFrame({
+    "user_id": test["user_id"].values[:8],
+    "item_id": test["item_id"].values[:8],
+    "actual": y_test[:8],
+    "predicted": pred_test[:8].round(2)
+})
+
+print(sample.to_string(index=False))
+
+
+# Top 10 Movie Recommendations
+
+def recommend(user_id, n=10):
+
+    u = user2idx[user_id]
+
+    seen = set(
+        df.loc[df["user"] == u, "item"]
+    )
+
+    candidates = np.array([
+        i for i in range(num_items)
+        if i not in seen
+    ])
+
+    scores = model.predict(
+        [
+            np.full(len(candidates), u),
+            candidates
+        ],
+        batch_size=4096,
+        verbose=0
+    ).ravel()
+
+    order = np.argsort(-scores)[:n]
+
+    top = candidates[order]
+
+    return pd.DataFrame({
+        "item_id": [
+            idx2item[i] for i in top
+        ],
+        "predicted_rating": scores[order].round(2)
+    })
+
+
+print("\n===== TOP 10 RECOMMENDATIONS =====")
+
+print(
+    "User 196 Rated",
+    (df.user_id == 196).sum(),
+    "Movies"
+)
+
+print(recommend(196).to_string(index=False))
+
+
+# Item Similarity
+
+print("\n===== ITEM SIMILARITY =====")
+
+item_vectors = model.get_layer(
+    "item_embedding"
+).get_weights()[0]
+
+norm = item_vectors / np.maximum(
+    np.linalg.norm(
+        item_vectors,
+        axis=1,
+        keepdims=True
+    ),
+    1e-8
+)
+
+target = item2idx[50]
+
+sims = norm @ norm[target]
+
+nearest = [
+    i for i in np.argsort(-sims)
+    if i != target
+][:5]
+
+print("Movies Similar to Star Wars (Item 50):")
+
+for i in nearest:
+
+    print(
+        "Movie ID:", idx2item[i],
+        "| Similarity:", round(float(sims[i]), 3)
+    )
+
+
+# Final Results
+
+print("\n========== FINAL RESULTS ==========")
+
+print("Total Ratings:", len(df))
+print("Total Users:", num_users)
+print("Total Movies:", num_items)
+print("Model Parameters:", model.count_params())
+
+print(f"Test RMSE: {rmse:.4f}")
+print(f"Baseline RMSE: {baseline:.4f}")
+print(f"Test MAE: {mae:.4f}")
+
+improvement = (
+    (baseline - rmse) / baseline
+) * 100
+
+print(f"RMSE Improvement: {improvement:.2f}%")
+
+print("===================================")
+
+print("\nPractical 2b Completed Successfully!")
+
+
+===== Practical 3: P3A.py =====
+
+#P3 : Computer Vision - Object Detection and Image Segmentation
+
+print("Practical 3 Started...", flush=True)
+
+import os as _practical_os
+_practical_os.chdir(_practical_os.path.dirname(_practical_os.path.abspath(__file__)))
+
+import os
+import numpy as np
+import matplotlib.pyplot as plt
+import cv2
+import tensorflow as tf
+
+from tensorflow import keras
+from tensorflow.keras import layers
+
+print("TensorFlow Version:", tf.__version__)
+print("OpenCV Version:", cv2.__version__)
+
+rng = np.random.default_rng(0)
+tf.random.set_seed(0)
+
+CLASSES = ["circle", "square", "triangle"]
+IMG = 64
+
+
+# ==========================================
+# GENERATE SYNTHETIC SHAPES DATASET
+# ==========================================
+
+def draw_shape(img, mask, cls, cx, cy, r, colour):
+
+    if cls == 0:
+
+        cv2.circle(img, (cx, cy), r, colour, -1)
+        cv2.circle(mask, (cx, cy), r, 1, -1)
+
+    elif cls == 1:
+
+        cv2.rectangle(
+            img,
+            (cx-r, cy-r),
+            (cx+r, cy+r),
+            colour,
+            -1
+        )
+
+        cv2.rectangle(
+            mask,
+            (cx-r, cy-r),
+            (cx+r, cy+r),
+            2,
+            -1
+        )
+
+    else:
+
+        pts = np.array([
+            [cx, cy-r],
+            [cx-r, cy+r],
+            [cx+r, cy+r]
+        ], np.int32)
+
+        cv2.fillPoly(img, [pts], colour)
+        cv2.fillPoly(mask, [pts], 3)
+
+
+def background():
+
+    base = rng.integers(0, 80, 3)
+
+    return np.clip(
+        base + rng.normal(0, 12, (IMG, IMG, 3)),
+        0,
+        255
+    ).astype(np.uint8)
+
+
+def colour():
+
+    return tuple(
+        int(c) for c in rng.integers(120, 256, 3)
+    )
+
+
+# ==========================================
+# PART A: OBJECT DETECTION USING CNN
+# ==========================================
+
+print("\n===== PART A: OBJECT DETECTION =====")
+
+def make_detection_data(n):
+
+    X = np.zeros(
+        (n, IMG, IMG, 3), np.float32
+    )
+
+    cls = np.zeros(n, np.int32)
+
+    box = np.zeros(
+        (n, 4), np.float32
+    )
+
+    for i in range(n):
+
+        img = background().copy()
+
+        m = np.zeros(
+            (IMG, IMG), np.uint8
+        )
+
+        c = int(rng.integers(0, 3))
+        r = int(rng.integers(6, 16))
+
+        cx = int(rng.integers(r, IMG-r))
+        cy = int(rng.integers(r, IMG-r))
+
+        draw_shape(
+            img, m, c, cx, cy, r, colour()
+        )
+
+        X[i] = img / 255.0
+
+        cls[i] = c
+
+        box[i] = [
+            (cx-r)/IMG,
+            (cy-r)/IMG,
+            (cx+r)/IMG,
+            (cy+r)/IMG
+        ]
+
+    return X, cls, box
+
+
+print("Generating Detection Dataset...", flush=True)
+
+Xd_train, cd_train, bd_train = make_detection_data(4000)
+
+Xd_test, cd_test, bd_test = make_detection_data(500)
+
+print("Training Dataset:", Xd_train.shape)
+print("Testing Dataset:", Xd_test.shape)
+
+
+# Display Bounding Boxes
+
+def show_boxes(
+    X, cls, boxes,
+    pred_cls=None,
+    pred_boxes=None,
+    n=6,
+    title=""
+):
+
+    fig, ax = plt.subplots(
+        1, n,
+        figsize=(2.2*n, 2.6)
+    )
+
+    for i in range(n):
+
+        ax[i].imshow(X[i])
+        ax[i].axis("off")
+
+        x1, y1, x2, y2 = boxes[i] * IMG
+
+        ax[i].add_patch(
+            plt.Rectangle(
+                (x1, y1),
+                x2-x1,
+                y2-y1,
+                fill=False,
+                ec="lime",
+                lw=2
+            )
+        )
+
+        t = CLASSES[cls[i]]
+
+        if pred_boxes is not None:
+
+            px1, py1, px2, py2 = pred_boxes[i] * IMG
+
+            ax[i].add_patch(
+                plt.Rectangle(
+                    (px1, py1),
+                    px2-px1,
+                    py2-py1,
+                    fill=False,
+                    ec="red",
+                    lw=2,
+                    ls="--"
+                )
+            )
+
+            t = (
+                f"{CLASSES[pred_cls[i]]} "
+                f"(True: {CLASSES[cls[i]]})"
+            )
+
+        ax[i].set_title(t, fontsize=8)
+
+    plt.suptitle(title)
+    plt.tight_layout()
+    plt.show()
+
+
+show_boxes(
+    Xd_train,
+    cd_train,
+    bd_train,
+    title="Training Samples with Ground Truth Boxes"
+)
+
+
+# Build CNN Detector
+
+print("\nBuilding CNN Detector...")
+
+inp = keras.Input(
+    shape=(IMG, IMG, 3)
+)
+
+x = inp
+
+for f in [32, 64, 128]:
+
+    x = layers.Conv2D(
+        f,
+        3,
+        padding="same",
+        activation="relu"
+    )(x)
+
+    x = layers.BatchNormalization()(x)
+
+    x = layers.MaxPooling2D()(x)
+
+x = layers.Conv2D(
+    128,
+    3,
+    padding="same",
+    activation="relu"
+)(x)
+
+x = layers.GlobalAveragePooling2D()(x)
+
+x = layers.Dense(
+    128,
+    activation="relu"
+)(x)
+
+class_out = layers.Dense(
+    3,
+    activation="softmax",
+    name="class"
+)(x)
+
+box_out = layers.Dense(
+    4,
+    activation="sigmoid",
+    name="box"
+)(x)
+
+detector = keras.Model(
+    inp,
+    [class_out, box_out],
+    name="shape_detector"
+)
+
+detector.compile(
+    optimizer="adam",
+
+    loss={
+        "class": "sparse_categorical_crossentropy",
+        "box": "mse"
+    },
+
+    loss_weights={
+        "class": 1.0,
+        "box": 10.0
+    },
+
+    metrics={
+        "class": "accuracy"
+    }
+)
+
+detector.summary()
+
+
+# Train CNN Detector
+
+print("\nTraining CNN Detector...", flush=True)
+
+hist = detector.fit(
+    Xd_train,
+
+    {
+        "class": cd_train,
+        "box": bd_train
+    },
+
+    validation_split=0.1,
+    epochs=12,
+    batch_size=64,
+    verbose=2
+)
+
+
+# Intersection Over Union
+
+def iou(a, b):
+
+    x1 = np.maximum(a[:, 0], b[:, 0])
+    y1 = np.maximum(a[:, 1], b[:, 1])
+
+    x2 = np.minimum(a[:, 2], b[:, 2])
+    y2 = np.minimum(a[:, 3], b[:, 3])
+
+    inter = (
+        np.clip(x2-x1, 0, None)
+        * np.clip(y2-y1, 0, None)
+    )
+
+    def area(t):
+
+        return (
+            np.clip(t[:, 2]-t[:, 0], 0, None)
+            * np.clip(t[:, 3]-t[:, 1], 0, None)
+        )
+
+    return inter / np.maximum(
+        area(a) + area(b) - inter,
+        1e-8
+    )
+
+
+# Evaluate Object Detection
+
+print("\nEvaluating CNN Detector...")
+
+pc, pb = detector.predict(
+    Xd_test,
+    verbose=0
+)
+
+pc = pc.argmax(1)
+
+ious = iou(bd_test, pb)
+
+class_accuracy = (pc == cd_test).mean()
+
+mean_box_iou = ious.mean()
+
+detection_accuracy = (
+    (pc == cd_test) & (ious >= 0.5)
+).mean()
+
+print("\n===== DETECTION RESULTS =====")
+
+print(
+    f"Classification Accuracy: "
+    f"{class_accuracy:.4f}"
+)
+
+print(
+    f"Mean IoU of Boxes: "
+    f"{mean_box_iou:.4f}"
+)
+
+print(
+    f"Detections with IoU >= 0.5: "
+    f"{(ious >= 0.5).mean():.4f}"
+)
+
+print(
+    f"Detection Accuracy @0.5: "
+    f"{detection_accuracy:.4f}"
+)
+
+show_boxes(
+    Xd_test,
+    cd_test,
+    bd_test,
+    pc,
+    pb,
+    title="Test Predictions (Green=True, Red=Predicted)"
+)
+
+print("Part A Completed Successfully!")
+
+
+# ==========================================
+# PART B: IMAGE SEGMENTATION USING U-NET
+# ==========================================
+
+print("\n===== PART B: U-NET SEGMENTATION =====")
+
+
+# Generate Segmentation Dataset
+
+def make_seg_data(n):
+
+    X = np.zeros(
+        (n, IMG, IMG, 3), np.float32
+    )
+
+    Y = np.zeros(
+        (n, IMG, IMG), np.uint8
+    )
+
+    for i in range(n):
+
+        img = background().copy()
+
+        m = np.zeros(
+            (IMG, IMG), np.uint8
+        )
+
+        for _ in range(int(rng.integers(1, 4))):
+
+            r = int(rng.integers(5, 13))
+
+            draw_shape(
+                img,
+                m,
+                int(rng.integers(0, 3)),
+                int(rng.integers(r, IMG-r)),
+                int(rng.integers(r, IMG-r)),
+                r,
+                colour()
+            )
+
+        X[i] = img / 255.0
+
+        Y[i] = m
+
+    return X, Y
+
+
+print("Generating Segmentation Dataset...", flush=True)
+
+Xs_train, Ys_train = make_seg_data(3000)
+
+Xs_test, Ys_test = make_seg_data(300)
+
+print("Training Images:", Xs_train.shape)
+print("Training Masks:", Ys_train.shape)
+
+print("Classes:")
+print("0 = Background")
+print("1 = Circle")
+print("2 = Square")
+print("3 = Triangle")
+
+
+# Convolution Block
+
+def conv_block(x, f):
+
+    x = layers.Conv2D(
+        f,
+        3,
+        padding="same",
+        activation="relu"
+    )(x)
+
+    return layers.Conv2D(
+        f,
+        3,
+        padding="same",
+        activation="relu"
+    )(x)
+
+
+# Build U-Net Model
+
+def build_unet(n_classes=4):
+
+    inp = keras.Input(
+        shape=(IMG, IMG, 3)
+    )
+
+    # Encoder
+
+    c1 = conv_block(inp, 16)
+    p1 = layers.MaxPooling2D()(c1)
+
+    c2 = conv_block(p1, 32)
+    p2 = layers.MaxPooling2D()(c2)
+
+    c3 = conv_block(p2, 64)
+    p3 = layers.MaxPooling2D()(c3)
+
+    # Bottleneck
+
+    b = conv_block(p3, 128)
+
+    # Decoder
+
+    u3 = layers.Conv2DTranspose(
+        64, 2,
+        strides=2,
+        padding="same"
+    )(b)
+
+    c4 = conv_block(
+        layers.Concatenate()([u3, c3]),
+        64
+    )
+
+    u2 = layers.Conv2DTranspose(
+        32, 2,
+        strides=2,
+        padding="same"
+    )(c4)
+
+    c5 = conv_block(
+        layers.Concatenate()([u2, c2]),
+        32
+    )
+
+    u1 = layers.Conv2DTranspose(
+        16, 2,
+        strides=2,
+        padding="same"
+    )(c5)
+
+    c6 = conv_block(
+        layers.Concatenate()([u1, c1]),
+        16
+    )
+
+    out = layers.Conv2D(
+        n_classes,
+        1,
+        activation="softmax"
+    )(c6)
+
+    return keras.Model(
+        inp,
+        out,
+        name="unet"
+    )
+
+
+print("\nBuilding U-Net Model...")
+
+unet = build_unet()
+
+unet.compile(
+    optimizer="adam",
+    loss="sparse_categorical_crossentropy",
+    metrics=["accuracy"]
+)
+
+print("U-Net Parameters:", unet.count_params())
+
+
+# Train U-Net Model
+
+print("\nTraining U-Net Model...", flush=True)
+
+seg_hist = unet.fit(
+    Xs_train,
+    Ys_train,
+    validation_split=0.1,
+    epochs=10,
+    batch_size=32,
+    verbose=2
+)
+
+
+# Evaluate Segmentation
+
+print("\nEvaluating U-Net Model...")
+
+P = unet.predict(
+    Xs_test,
+    verbose=0
+).argmax(-1)
+
+pixel_accuracy = (P == Ys_test).mean()
+
+print("\n===== SEGMENTATION RESULTS =====")
+
+print(
+    f"Pixel Accuracy: {pixel_accuracy:.4f}"
+)
+
+seg_classes = [
+    "background",
+    "circle",
+    "square",
+    "triangle"
+]
+
+seg_ious = []
+
+for c, name in enumerate(seg_classes):
+
+    intersection = np.logical_and(
+        P == c,
+        Ys_test == c
+    ).sum()
+
+    union = np.logical_or(
+        P == c,
+        Ys_test == c
+    ).sum()
+
+    score = intersection / max(union, 1)
+
+    seg_ious.append(score)
+
+    print(f"IoU {name:<12}: {score:.4f}")
+
+mean_seg_iou = np.mean(seg_ious)
+
+print(f"Mean IoU: {mean_seg_iou:.4f}")
+
+
+# Display Segmentation Results
+
+from matplotlib.colors import ListedColormap
+
+cmap = ListedColormap([
+    "black",
+    "tab:red",
+    "tab:green",
+    "tab:blue"
+])
+
+fig, ax = plt.subplots(
+    3, 5,
+    figsize=(11, 7)
+)
+
+for j in range(5):
+
+    ax[0, j].imshow(Xs_test[j])
+
+    ax[1, j].imshow(
+        Ys_test[j],
+        cmap=cmap,
+        vmin=0,
+        vmax=3
+    )
+
+    ax[2, j].imshow(
+        P[j],
+        cmap=cmap,
+        vmin=0,
+        vmax=3
+    )
+
+    for i in range(3):
+
+        ax[i, j].axis("off")
+
+ax[0, 0].set_title("Original Image")
+ax[1, 0].set_title("True Mask")
+ax[2, 0].set_title("U-Net Prediction")
+
+plt.suptitle(
+    "Image Segmentation: "
+    "Red=Circle, Green=Square, Blue=Triangle"
+)
+
+plt.tight_layout()
+plt.show()
+
+print("Part B Completed Successfully!")
+
+
+# ==========================================
+# PART C: YOLO OBJECT DETECTION
+# ==========================================
+
+print("\n===== PART C: YOLO OBJECT DETECTION =====")
+
+from ultralytics import YOLO
+
+os.chdir(
+    os.path.dirname(os.path.abspath(__file__))
+)
+
+print("Loading YOLO11n Model...", flush=True)
+
+yolo = YOLO("yolo11n.pt")
+
+print("YOLO Model Loaded Successfully!")
+
+print("Detecting Objects in Sample Image...")
+
+bus_image = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bus.jpg")
+if not os.path.exists(bus_image):
+    bus_image = "https://ultralytics.com/images/bus.jpg"
+
+results = yolo(bus_image)
+
+r = results[0]
+
+print("\n===== YOLO DETECTION RESULTS =====")
+
+for c, conf, b in zip(
+    r.boxes.cls,
+    r.boxes.conf,
+    r.boxes.xyxy
+):
+
+    print(
+        f"Object: {r.names[int(c)]:<12} "
+        f"Confidence: {float(conf):.2f} "
+        f"Box: {[round(float(v)) for v in b]}"
+    )
+
+
+# Display YOLO Results
+
+plt.figure(figsize=(7, 9))
+
+plt.imshow(r.plot()[..., ::-1])
+
+plt.axis("off")
+
+plt.title("YOLO11n Object Detection")
+
+plt.tight_layout()
+
+plt.show()
+
+print("Part C Completed Successfully!")
+
+
+# ==========================================
+# FINAL RESULTS
+# ==========================================
+
+print("\n========== FINAL RESULTS ==========")
+
+print(
+    f"CNN Classification Accuracy: "
+    f"{class_accuracy * 100:.2f}%"
+)
+
+print(
+    f"CNN Detection Accuracy: "
+    f"{detection_accuracy * 100:.2f}%"
+)
+
+print(
+    f"CNN Mean IoU: "
+    f"{mean_box_iou:.4f}"
+)
+
+print(
+    f"U-Net Pixel Accuracy: "
+    f"{pixel_accuracy * 100:.2f}%"
+)
+
+print(
+    f"U-Net Mean IoU: "
+    f"{mean_seg_iou:.4f}"
+)
+
+print("YOLO Objects Detected:", len(r.boxes))
+
+print("===================================")
+
+print("\nPractical 3 Completed Successfully!")
+
+
+===== Practical 4: P4.py =====
+
+#P4 : GAN for Generating Realistic Images
+
+print("Practical 4 Started...", flush=True)
+
+import os as _practical_os
+_practical_os.chdir(_practical_os.path.dirname(_practical_os.path.abspath(__file__)))
+
+import os
+import time
+import numpy as np
+import matplotlib.pyplot as plt
+import tensorflow as tf
+
+from tensorflow import keras
+from tensorflow.keras import layers
+
+print("TensorFlow Version:", tf.__version__)
+print("Available GPU:", tf.config.list_physical_devices("GPU"))
+
+tf.random.set_seed(1)
+
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
+
+
+# ==========================================
+# LOAD FASHION-MNIST DATASET
+# ==========================================
+
+print("\nLoading Fashion-MNIST Dataset...", flush=True)
+
+(train_images, train_labels), _ = (
+    keras.datasets.fashion_mnist.load_data()
+)
+
+train_images = train_images.reshape(
+    -1, 28, 28, 1
+).astype("float32")
+
+# Normalize Images Between -1 and 1
+
+train_images = (train_images - 127.5) / 127.5
+
+BUFFER_SIZE = 60000
+BATCH_SIZE = 128
+NOISE_DIM = 100
+EPOCHS = 15
+
+dataset = (
+    tf.data.Dataset
+    .from_tensor_slices(train_images)
+    .shuffle(BUFFER_SIZE)
+    .batch(BATCH_SIZE, drop_remainder=True)
+)
+
+print("Dataset Loaded Successfully!")
+print("Training Images:", train_images.shape)
+print("Batch Size:", BATCH_SIZE)
+print("Total Epochs:", EPOCHS)
+
+
+# Display Original Fashion Images
+
+fig, ax = plt.subplots(
+    1, 10,
+    figsize=(13, 1.6)
+)
+
+for i in range(10):
+
+    ax[i].imshow(
+        train_images[i, :, :, 0],
+        cmap="gray",
+        vmin=-1,
+        vmax=1
+    )
+
+    ax[i].axis("off")
+
+plt.suptitle("Real Fashion-MNIST Images")
+plt.tight_layout()
+plt.show()
+
+
+# ==========================================
+# BUILD GENERATOR MODEL
+# ==========================================
+
+print("\nBuilding Generator Model...", flush=True)
+
+def make_generator():
+
+    return keras.Sequential([
+
+        keras.Input(shape=(NOISE_DIM,)),
+
+        layers.Dense(
+            7 * 7 * 256,
+            use_bias=False
+        ),
+
+        layers.BatchNormalization(),
+
+        layers.LeakyReLU(0.2),
+
+        layers.Reshape((7, 7, 256)),
+
+        layers.Conv2DTranspose(
+            128,
+            5,
+            strides=1,
+            padding="same",
+            use_bias=False
+        ),
+
+        layers.BatchNormalization(),
+
+        layers.LeakyReLU(0.2),
+
+        layers.Conv2DTranspose(
+            64,
+            5,
+            strides=2,
+            padding="same",
+            use_bias=False
+        ),
+
+        layers.BatchNormalization(),
+
+        layers.LeakyReLU(0.2),
+
+        layers.Conv2DTranspose(
+            1,
+            5,
+            strides=2,
+            padding="same",
+            activation="tanh"
+        )
+
+    ], name="generator")
+
+
+# ==========================================
+# BUILD DISCRIMINATOR MODEL
+# ==========================================
+
+print("Building Discriminator Model...", flush=True)
+
+def make_discriminator():
+
+    return keras.Sequential([
+
+        keras.Input(shape=(28, 28, 1)),
+
+        layers.Conv2D(
+            64,
+            5,
+            strides=2,
+            padding="same"
+        ),
+
+        layers.LeakyReLU(0.2),
+
+        layers.Dropout(0.3),
+
+        layers.Conv2D(
+            128,
+            5,
+            strides=2,
+            padding="same"
+        ),
+
+        layers.LeakyReLU(0.2),
+
+        layers.Dropout(0.3),
+
+        layers.Flatten(),
+
+        layers.Dense(1)
+
+    ], name="discriminator")
+
+
+generator = make_generator()
+
+discriminator = make_discriminator()
+
+print("\n===== GENERATOR MODEL =====")
+
+generator.summary()
+
+print("\n===== DISCRIMINATOR MODEL =====")
+
+discriminator.summary()
+
+print("\nGenerator Parameters:", generator.count_params())
+
+print(
+    "Discriminator Parameters:",
+    discriminator.count_params()
+)
+
+
+# ==========================================
+# LOSS FUNCTIONS
+# ==========================================
+
+cross_entropy = keras.losses.BinaryCrossentropy(
+    from_logits=True
+)
+
+
+def discriminator_loss(real_output, fake_output):
+
+    real_loss = cross_entropy(
+        tf.ones_like(real_output) * 0.9,
+        real_output
+    )
+
+    fake_loss = cross_entropy(
+        tf.zeros_like(fake_output),
+        fake_output
+    )
+
+    return real_loss + fake_loss
+
+
+def generator_loss(fake_output):
+
+    return cross_entropy(
+        tf.ones_like(fake_output),
+        fake_output
+    )
+
+
+# Optimizers
+
+generator_optimizer = keras.optimizers.Adam(
+    learning_rate=2e-4,
+    beta_1=0.5
+)
+
+discriminator_optimizer = keras.optimizers.Adam(
+    learning_rate=2e-4,
+    beta_1=0.5
+)
+
+
+# ==========================================
+# GAN TRAINING FUNCTION
+# ==========================================
+
+@tf.function
+def train_step(images):
+
+    noise = tf.random.normal(
+        [BATCH_SIZE, NOISE_DIM]
+    )
+
+    with tf.GradientTape() as gen_tape, \
+         tf.GradientTape() as disc_tape:
+
+        generated_images = generator(
+            noise,
+            training=True
+        )
+
+        real_output = discriminator(
+            images,
+            training=True
+        )
+
+        fake_output = discriminator(
+            generated_images,
+            training=True
+        )
+
+        gen_loss = generator_loss(fake_output)
+
+        disc_loss = discriminator_loss(
+            real_output,
+            fake_output
+        )
+
+    gradients_of_generator = gen_tape.gradient(
+        gen_loss,
+        generator.trainable_variables
+    )
+
+    gradients_of_discriminator = disc_tape.gradient(
+        disc_loss,
+        discriminator.trainable_variables
+    )
+
+    generator_optimizer.apply_gradients(
+        zip(
+            gradients_of_generator,
+            generator.trainable_variables
+        )
+    )
+
+    discriminator_optimizer.apply_gradients(
+        zip(
+            gradients_of_discriminator,
+            discriminator.trainable_variables
+        )
+    )
+
+    return gen_loss, disc_loss
+
+
+# ==========================================
+# GENERATE AND DISPLAY SAMPLE IMAGES
+# ==========================================
+
+seed = tf.random.normal(
+    [25, NOISE_DIM]
+)
+
+def show_samples(epoch):
+
+    pred = generator(
+        seed,
+        training=False
+    )
+
+    plt.figure(figsize=(5, 5))
+
+    for i in range(25):
+
+        plt.subplot(5, 5, i + 1)
+
+        plt.imshow(
+            pred[i, :, :, 0] * 127.5 + 127.5,
+            cmap="gray",
+            vmin=0,
+            vmax=255
+        )
+
+        plt.axis("off")
+
+    plt.suptitle(
+        f"Generated Images After Epoch {epoch}"
+    )
+
+    plt.tight_layout()
+
+    plt.show()
+
+
+# ==========================================
+# TRAIN GAN MODEL
+# ==========================================
+
+print("\n===== GAN TRAINING STARTED =====")
+
+print("Please wait. Training may take time.", flush=True)
+
+g_hist = []
+d_hist = []
+
+total_start = time.time()
+
+total_batches = BUFFER_SIZE // BATCH_SIZE
+
+for epoch in range(1, EPOCHS + 1):
+
+    start = time.time()
+
+    gl = []
+    dl = []
+
+    print(
+        f"\nStarting Epoch {epoch}/{EPOCHS}",
+        flush=True
+    )
+
+    for batch_no, image_batch in enumerate(
+        dataset, start=1
+    ):
+
+        g, d = train_step(image_batch)
+
+        gl.append(float(g))
+        dl.append(float(d))
+
+        # Display Progress Every 100 Batches
+
+        if batch_no % 100 == 0:
+
+            print(
+                f"Epoch {epoch}/{EPOCHS} | "
+                f"Batch {batch_no}/{total_batches} | "
+                f"G Loss: {np.mean(gl):.4f} | "
+                f"D Loss: {np.mean(dl):.4f}",
+                flush=True
+            )
+
+    g_hist.append(np.mean(gl))
+
+    d_hist.append(np.mean(dl))
+
+    elapsed = time.time() - start
+
+    print(
+        f"\nEpoch {epoch:2d}/{EPOCHS} | "
+        f"Generator Loss: {g_hist[-1]:.4f} | "
+        f"Discriminator Loss: {d_hist[-1]:.4f} | "
+        f"Time: {elapsed:.0f}s",
+        flush=True
+    )
+
+    # Show Images After Epoch 1, 5 and 15
+
+    if epoch in (1, 5, EPOCHS):
+
+        show_samples(epoch)
+
+
+total_time = time.time() - total_start
+
+print("\nGAN Training Completed Successfully!")
+
+
+# ==========================================
+# PLOT GENERATOR AND DISCRIMINATOR LOSSES
+# ==========================================
+
+plt.figure(figsize=(7, 3.5))
+
+plt.plot(
+    range(1, EPOCHS + 1),
+    g_hist,
+    "o-",
+    label="Generator"
+)
+
+plt.plot(
+    range(1, EPOCHS + 1),
+    d_hist,
+    "o-",
+    label="Discriminator"
+)
+
+plt.xlabel("Epoch")
+
+plt.ylabel("Loss")
+
+plt.title("GAN Training Losses")
+
+plt.legend()
+
+plt.grid(True)
+
+plt.tight_layout()
+
+plt.show()
+
+
+# ==========================================
+# GENERATE NEW IMAGES
+# ==========================================
+
+print("\nGenerating New Fashion Images...")
+
+new = generator(
+    tf.random.normal([8, NOISE_DIM]),
+    training=False
+)
+
+d_fake = tf.sigmoid(
+    discriminator(new, training=False)
+).numpy().ravel()
+
+d_real = tf.sigmoid(
+    discriminator(
+        train_images[:8],
+        training=False
+    )
+).numpy().ravel()
+
+print("\n===== DISCRIMINATOR RESULTS =====")
+
+print(
+    "Discriminator P(real) for Real Images:",
+    d_real.round(2)
+)
+
+print(
+    "Discriminator P(real) for Generated Images:",
+    d_fake.round(2)
+)
+
+
+# Display Newly Generated Images
+
+fig, ax = plt.subplots(
+    1, 8,
+    figsize=(12, 1.8)
+)
+
+for i in range(8):
+
+    ax[i].imshow(
+        new[i, :, :, 0],
+        cmap="gray",
+        vmin=-1,
+        vmax=1
+    )
+
+    ax[i].set_title(
+        f"{d_fake[i]:.2f}",
+        fontsize=8
+    )
+
+    ax[i].axis("off")
+
+plt.suptitle(
+    "Brand-New Generated Fashion Images"
+)
+
+plt.tight_layout()
+
+plt.show()
+
+
+# ==========================================
+# SAVE TRAINED GENERATOR MODEL
+# ==========================================
+
+generator.save(
+    "fashion_dcgan_generator.keras"
+)
+
+print(
+    "\nGenerator Saved to "
+    "fashion_dcgan_generator.keras"
+)
+
+
+# ==========================================
+# FINAL RESULTS
+# ==========================================
+
+print("\n========== FINAL RESULTS ==========")
+
+print("Training Images:", len(train_images))
+
+print("Image Size: 28 x 28")
+
+print("Noise Dimension:", NOISE_DIM)
+
+print("Batch Size:", BATCH_SIZE)
+
+print("Total Epochs:", EPOCHS)
+
+print(
+    "Generator Parameters:",
+    generator.count_params()
+)
+
+print(
+    "Discriminator Parameters:",
+    discriminator.count_params()
+)
+
+print(
+    f"Final Generator Loss: "
+    f"{g_hist[-1]:.4f}"
+)
+
+print(
+    f"Final Discriminator Loss: "
+    f"{d_hist[-1]:.4f}"
+)
+
+print(
+    f"Total Elapsed Time: "
+    f"{total_time / 60:.2f} Minutes"
+)
+
+print("Model Saved Successfully!")
+
+print("===================================")
+
+print("\nPractical 4 Completed Successfully!")
+
+
+===== Practical 5: P5.py =====
+
+#P5 : Reinforcement Learning for Decision-Making Problems
+
+print("Practical 5 Started...", flush=True)
+
+import os as _practical_os
+_practical_os.chdir(_practical_os.path.dirname(_practical_os.path.abspath(__file__)))
+
+import random
+import time
+import copy
+import numpy as np
+import matplotlib.pyplot as plt
+import gymnasium as gym
+import torch
+import torch.nn as nn
+import torch.optim as optim
+
+from collections import deque
+
+print("Gymnasium Version:", gym.__version__)
+print("PyTorch Version:", torch.__version__)
+
+SEED = 42
+
+random.seed(SEED)
+np.random.seed(SEED)
+torch.manual_seed(SEED)
+
+torch.set_num_threads(1)
+
+
+# ==========================================
+# PART A: Q-LEARNING ON TAXI
+# ==========================================
+
+print("\n===== PART A: Q-LEARNING =====")
+
+# Select Latest Available Taxi Environment
+
+TAXI_ID = max(
+    (k for k in gym.registry if k.startswith("Taxi-v")),
+    key=lambda k: int(k.split("-v")[-1])
+)
+
+print("Environment:", TAXI_ID)
+
+env = gym.make(TAXI_ID)
+
+n_states = env.observation_space.n
+n_actions = env.action_space.n
+
+print("Total States:", n_states)
+print("Total Actions:", n_actions)
+
+print("\nAvailable Actions:")
+print("0 = South")
+print("1 = North")
+print("2 = East")
+print("3 = West")
+print("4 = Pickup")
+print("5 = Drop-off")
+
+
+# Initialize Q-Table
+
+Q = np.zeros(
+    (n_states, n_actions)
+)
+
+alpha = 0.1
+gamma = 0.99
+
+epsilon = 1.0
+eps_min = 0.01
+eps_decay = 0.9995
+
+episodes = 6000
+
+rewards = []
+
+print("\nQ-Table Shape:", Q.shape)
+
+
+# Train Q-Learning Agent
+
+print("\nTraining Taxi Agent...", flush=True)
+
+for ep in range(episodes):
+
+    state, _ = env.reset(seed=SEED + ep)
+
+    total = 0
+    done = False
+
+    while not done:
+
+        # Exploration and Exploitation
+
+        if random.random() < epsilon:
+
+            action = env.action_space.sample()
+
+        else:
+
+            action = int(np.argmax(Q[state]))
+
+        next_state, reward, terminated, truncated, _ = (
+            env.step(action)
+        )
+
+        # Bellman Equation
+
+        target = (
+            reward
+            + gamma * np.max(Q[next_state])
+            * (not terminated)
+        )
+
+        Q[state, action] += alpha * (
+            target - Q[state, action]
+        )
+
+        state = next_state
+
+        total += reward
+
+        done = terminated or truncated
+
+    epsilon = max(
+        eps_min,
+        epsilon * eps_decay
+    )
+
+    rewards.append(total)
+
+    if (ep + 1) % 1000 == 0:
+
+        print(
+            f"Episode {ep + 1:5d} | "
+            f"Average Reward: "
+            f"{np.mean(rewards[-1000:]):.2f} | "
+            f"Epsilon: {epsilon:.3f}",
+            flush=True
+        )
+
+print("\nTaxi Agent Training Completed!")
+
+
+# Plot Q-Learning Rewards
+
+plt.figure(figsize=(8, 3.5))
+
+moving_average = np.convolve(
+    rewards,
+    np.ones(100) / 100,
+    mode="valid"
+)
+
+plt.plot(
+    np.arange(100, episodes + 1),
+    moving_average
+)
+
+plt.xlabel("Episode")
+
+plt.ylabel("Reward (100-Episode Moving Average)")
+
+plt.title("Q-Learning on " + TAXI_ID)
+
+plt.grid(True)
+
+plt.tight_layout()
+
+plt.show()
+
+
+# ==========================================
+# EVALUATE TAXI AGENT
+# ==========================================
+
+print("\nEvaluating Taxi Agent...")
+
+test_rewards = []
+steps = []
+successes = []
+
+for ep in range(100):
+
+    s, _ = env.reset(seed=10000 + ep)
+
+    done = False
+    tot = 0
+    n = 0
+
+    while not done:
+
+        action = int(np.argmax(Q[s]))
+
+        s, r, term, trunc, _ = env.step(action)
+
+        tot += r
+        n += 1
+
+        done = term or trunc
+
+    test_rewards.append(tot)
+
+    steps.append(n)
+
+    successes.append(term and r == 20)
+
+
+taxi_mean_reward = np.mean(test_rewards)
+
+taxi_mean_steps = np.mean(steps)
+
+taxi_success_rate = np.mean(successes)
+
+
+print("\n===== TAXI TEST RESULTS =====")
+
+print("Testing Episodes: 100")
+
+print(
+    f"Mean Reward: {taxi_mean_reward:.2f}"
+)
+
+print(
+    f"Mean Steps: {taxi_mean_steps:.1f}"
+)
+
+print(
+    f"Success Rate: {taxi_success_rate:.0%}"
+)
+
+env.close()
+
+
+# ==========================================
+# DISPLAY TAXI SIMULATION
+# ==========================================
+
+print("\n===== TAXI SIMULATION =====")
+
+env_vis = gym.make(
+    TAXI_ID,
+    render_mode="ansi"
+)
+
+s, _ = env_vis.reset(seed=7)
+
+print("\nInitial Taxi Position:")
+
+print(env_vis.render())
+
+done = False
+n = 0
+
+while not done:
+
+    action = int(np.argmax(Q[s]))
+
+    s, r, term, trunc, _ = env_vis.step(action)
+
+    n += 1
+
+    done = term or trunc
+
+print("\nFinal Taxi Position:")
+
+print(env_vis.render())
+
+if term and r == 20:
+
+    print("Passenger Delivered Successfully!")
+
+else:
+
+    print("Passenger Delivery Not Completed.")
+
+print("Total Steps:", n)
+
+print("Final Reward:", r)
+
+env_vis.close()
+
+print("\nPart A Completed Successfully!")
+
+
+# ==========================================
+# PART B: DEEP Q-NETWORK ON CARTPOLE
+# ==========================================
+
+print("\n===== PART B: DEEP Q-NETWORK =====")
+
+env = gym.make("CartPole-v1")
+
+obs_dim = env.observation_space.shape[0]
+
+n_actions = env.action_space.n
+
+print("Environment: CartPole-v1")
+
+print("Observation Dimensions:", obs_dim)
+
+print("Available Actions:", n_actions)
+
+print("\nObservations:")
+print("1. Cart Position")
+print("2. Cart Velocity")
+print("3. Pole Angle")
+print("4. Pole Angular Velocity")
+
+
+# ==========================================
+# BUILD DEEP Q-NETWORK
+# ==========================================
+
+class QNetwork(nn.Module):
+
+    def __init__(self):
+
+        super().__init__()
+
+        self.net = nn.Sequential(
+
+            nn.Linear(obs_dim, 128),
+
+            nn.ReLU(),
+
+            nn.Linear(128, 128),
+
+            nn.ReLU(),
+
+            nn.Linear(128, n_actions)
+
+        )
+
+    def forward(self, x):
+
+        return self.net(x)
+
+
+# ==========================================
+# EXPERIENCE REPLAY BUFFER
+# ==========================================
+
+class ReplayBuffer:
+
+    def __init__(self, capacity=50000):
+
+        self.buf = deque(maxlen=capacity)
+
+    def push(self, *t):
+
+        self.buf.append(t)
+
+    def sample(self, n):
+
+        s, a, r, s2, d = zip(
+            *random.sample(self.buf, n)
+        )
+
+        return (
+
+            torch.tensor(
+                np.array(s),
+                dtype=torch.float32
+            ),
+
+            torch.tensor(
+                a,
+                dtype=torch.long
+            ),
+
+            torch.tensor(
+                r,
+                dtype=torch.float32
+            ),
+
+            torch.tensor(
+                np.array(s2),
+                dtype=torch.float32
+            ),
+
+            torch.tensor(
+                d,
+                dtype=torch.float32
+            )
+
+        )
+
+
+# Initialize Networks
+
+random.seed(SEED)
+np.random.seed(SEED)
+torch.manual_seed(SEED)
+
+policy_net = QNetwork()
+
+target_net = QNetwork()
+
+target_net.load_state_dict(
+    policy_net.state_dict()
+)
+
+print("\n===== DQN MODEL =====")
+
+print(policy_net)
+
+print(
+    "Model Parameters:",
+    sum(p.numel() for p in policy_net.parameters())
+)
+
+
+# Optimizer and Hyperparameters
+
+optimizer = optim.AdamW(
+    policy_net.parameters(),
+    lr=3e-4,
+    amsgrad=True
+)
+
+memory = ReplayBuffer(20000)
+
+GAMMA = 0.99
+
+BATCH = 128
+
+TAU = 0.005
+
+eps = 1.0
+
+EPS_MIN = 0.01
+
+EPS_DECAY = 0.98
+
+DQN_EPISODES = 500
+
+
+# ==========================================
+# EVALUATION FUNCTION
+# ==========================================
+
+def evaluate(net, n=5, seed0=9000):
+
+    scores = []
+
+    for k in range(n):
+
+        s, _ = env.reset(seed=seed0 + k)
+
+        done = False
+        tot = 0
+
+        while not done:
+
+            with torch.no_grad():
+
+                action = int(
+                    net(
+                        torch.tensor(
+                            s,
+                            dtype=torch.float32
+                        )
+                    ).argmax()
+                )
+
+            s, r, term, trunc, _ = env.step(action)
+
+            tot += r
+
+            done = term or trunc
+
+        scores.append(tot)
+
+    return np.mean(scores)
+
+
+# ==========================================
+# TRAIN DEEP Q-NETWORK
+# ==========================================
+
+print("\nTraining Deep Q-Network...", flush=True)
+
+print("Total Training Episodes:", DQN_EPISODES)
+
+episode_rewards = []
+
+start = time.time()
+
+best_score = -1
+
+best_weights = None
+
+for episode in range(1, DQN_EPISODES + 1):
+
+    state, _ = env.reset(
+        seed=SEED + episode
+    )
+
+    total = 0
+
+    done = False
+
+    while not done:
+
+        # Exploration
+
+        if random.random() < eps:
+
+            action = env.action_space.sample()
+
+        # Exploitation
+
+        else:
+
+            with torch.no_grad():
+
+                action = int(
+
+                    policy_net(
+
+                        torch.tensor(
+                            state,
+                            dtype=torch.float32
+                        )
+
+                    ).argmax()
+
+                )
+
+        next_state, reward, terminated, truncated, _ = (
+            env.step(action)
+        )
+
+        memory.push(
+            state,
+            action,
+            reward,
+            next_state,
+            float(terminated)
+        )
+
+        state = next_state
+
+        total += reward
+
+        done = terminated or truncated
+
+
+        # Train Using Replay Buffer
+
+        if len(memory.buf) >= 500:
+
+            s, a, r, s2, d = memory.sample(BATCH)
+
+            q = policy_net(s).gather(
+                1,
+                a.unsqueeze(1)
+            ).squeeze(1)
+
+            with torch.no_grad():
+
+                q_target = (
+                    r
+                    + GAMMA
+                    * target_net(s2).max(1).values
+                    * (1 - d)
+                )
+
+            loss = nn.functional.smooth_l1_loss(
+                q,
+                q_target
+            )
+
+            optimizer.zero_grad()
+
+            loss.backward()
+
+            nn.utils.clip_grad_value_(
+                policy_net.parameters(),
+                100
+            )
+
+            optimizer.step()
+
+
+            # Soft Update Target Network
+
+            with torch.no_grad():
+
+                for tp, pp in zip(
+                    target_net.parameters(),
+                    policy_net.parameters()
+                ):
+
+                    tp.mul_(1 - TAU).add_(
+                        TAU * pp
+                    )
+
+
+    # Reduce Exploration Rate
+
+    eps = max(
+        EPS_MIN,
+        eps * EPS_DECAY
+    )
+
+    episode_rewards.append(total)
+
+
+    # Save Best Model Checkpoint
+
+    if episode % 25 == 0:
+
+        score = evaluate(policy_net)
+
+        if score >= best_score:
+
+            best_score = score
+
+            best_weights = copy.deepcopy(
+                policy_net.state_dict()
+            )
+
+
+    # Display Training Progress
+
+    if episode % 50 == 0:
+
+        print(
+            f"Episode {episode:3d}/{DQN_EPISODES} | "
+            f"Mean Reward: "
+            f"{np.mean(episode_rewards[-50:]):.1f} | "
+            f"Greedy Eval: {score:.1f} | "
+            f"Epsilon: {eps:.3f} | "
+            f"Time: {time.time() - start:.0f}s",
+            flush=True
+        )
+
+
+# Restore Best Model
+
+policy_net.load_state_dict(best_weights)
+
+print("\nBest Checkpoint Restored!")
+
+print(
+    "Best Greedy Evaluation Score:",
+    best_score
+)
+
+print("DQN Training Completed Successfully!")
+
+
+# ==========================================
+# PLOT DQN TRAINING REWARDS
+# ==========================================
+
+plt.figure(figsize=(8, 3.5))
+
+plt.plot(
+    np.arange(1, DQN_EPISODES + 1),
+    episode_rewards,
+    alpha=0.4,
+    label="Episode Reward"
+)
+
+plt.plot(
+    np.arange(20, DQN_EPISODES + 1),
+    np.convolve(
+        episode_rewards,
+        np.ones(20) / 20,
+        mode="valid"
+    ),
+    label="20-Episode Average"
+)
+
+plt.axhline(
+    500,
+    color="grey",
+    ls="--",
+    label="Maximum (500)"
+)
+
+plt.xlabel("Episode")
+
+plt.ylabel("Reward")
+
+plt.title("DQN on CartPole-v1")
+
+plt.legend()
+
+plt.grid(True)
+
+plt.tight_layout()
+
+plt.show()
+
+
+# ==========================================
+# TEST TRAINED DQN AGENT
+# ==========================================
+
+print("\nTesting DQN Agent...")
+
+test = []
+
+for ep in range(20):
+
+    s, _ = env.reset(seed=5000 + ep)
+
+    done = False
+
+    tot = 0
+
+    while not done:
+
+        with torch.no_grad():
+
+            action = int(
+
+                policy_net(
+
+                    torch.tensor(
+                        s,
+                        dtype=torch.float32
+                    )
+
+                ).argmax()
+
+            )
+
+        s, r, term, trunc, _ = env.step(action)
+
+        tot += r
+
+        done = term or trunc
+
+    test.append(tot)
+
+    print(
+        f"Test Episode {ep + 1}: "
+        f"Reward = {tot}"
+    )
+
+
+mean_test_reward = np.mean(test)
+
+print("\n===== CARTPOLE TEST RESULTS =====")
+
+print("Testing Episodes: 20")
+
+print("Test Rewards:", test)
+
+print(
+    f"Mean Test Reward: "
+    f"{mean_test_reward:.1f}"
+)
+
+if mean_test_reward >= 475:
+
+    print("CartPole Solved Criterion Achieved!")
+
+else:
+
+    print("CartPole Solved Criterion Not Achieved.")
+
+env.close()
+
+print("\nPart B Completed Successfully!")
+
+
+# ==========================================
+# FINAL RESULTS
+# ==========================================
+
+print("\n========== FINAL RESULTS ==========")
+
+print("\nPART A: Q-LEARNING")
+
+print("Taxi Environment:", TAXI_ID)
+
+print("Training Episodes:", episodes)
+
+print("Testing Episodes: 100")
+
+print(
+    f"Mean Reward: {taxi_mean_reward:.2f}"
+)
+
+print(
+    f"Mean Steps: {taxi_mean_steps:.1f}"
+)
+
+print(
+    f"Success Rate: {taxi_success_rate:.0%}"
+)
+
+
+print("\nPART B: DEEP Q-NETWORK")
+
+print("Environment: CartPole-v1")
+
+print("Training Episodes:", DQN_EPISODES)
+
+print("Testing Episodes: 20")
+
+print(
+    f"Best Evaluation Score: {best_score:.1f}"
+)
+
+print(
+    f"Mean Test Reward: {mean_test_reward:.1f}"
+)
+
+print(
+    "Solved:",
+    "Yes" if mean_test_reward >= 475 else "No"
+)
+
+print("\n===================================")
+
+print("\nPractical 5 Completed Successfully!")
+
+
+===== Practical 6A: P6A.py =====
+
+#P6 A : Transfer Learning on a Limited Dataset
+# cmd pr yeh cmd run kro # hata denaa start wala 
+# Flower photos are downloaded automatically by this practical when needed.
+
+print("Practical 6a Started...", flush=True)
+
+import os as _practical_os
+_practical_os.chdir(_practical_os.path.dirname(_practical_os.path.abspath(__file__)))
+
+import os
+import pathlib
+import numpy as np
+import matplotlib.pyplot as plt
+import tensorflow as tf
+
+from tensorflow import keras
+from tensorflow.keras import layers
+
+print("TensorFlow Version:", tf.__version__)
+
+tf.random.set_seed(3)
+np.random.seed(3)
+
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
+
+
+# ==========================================
+# PART A: TRANSFER LEARNING USING MNIST
+# ==========================================
+
+print("\n===== PART A: MNIST TRANSFER LEARNING =====")
+
+print("Loading MNIST Dataset...", flush=True)
+
+if os.path.exists("mnist.npz"):
+
+    with np.load("mnist.npz") as data:
+
+        x_train = data["x_train"]
+        y_train = data["y_train"]
+        x_test = data["x_test"]
+        y_test = data["y_test"]
+
+    print("Local MNIST Dataset Loaded!")
+
+else:
+
+    (x_train, y_train), (x_test, y_test) = (
+        keras.datasets.mnist.load_data()
+    )
+
+    print("MNIST Dataset Loaded Successfully!")
+
+
+# Normalize Images
+
+x_train = (
+    x_train / 255.0
+).astype("float32")[..., None]
+
+x_test = (
+    x_test / 255.0
+).astype("float32")[..., None]
+
+
+# ==========================================
+# PREPARE SOURCE AND TARGET DATASETS
+# ==========================================
+
+# Source Task: Digits 0 to 4
+
+src_tr = y_train < 5
+src_te = y_test < 5
+
+Xs = x_train[src_tr]
+ys = y_train[src_tr]
+
+Xs_te = x_test[src_te]
+ys_te = y_test[src_te]
+
+
+# Target Task: Digits 5 to 9
+
+rng = np.random.default_rng(0)
+
+idx = np.concatenate([
+
+    rng.choice(
+        np.where(y_train == d)[0],
+        10,
+        replace=False
+    )
+
+    for d in range(5, 10)
+
+])
+
+Xt = x_train[idx]
+
+yt = y_train[idx] - 5
+
+tgt_te = y_test >= 5
+
+Xt_te = x_test[tgt_te]
+
+yt_te = y_test[tgt_te] - 5
+
+print("\n===== DATASET INFORMATION =====")
+
+print("Source Training:", Xs.shape)
+
+print("Source Testing:", Xs_te.shape)
+
+print("Target Training:", Xt.shape)
+
+print("Target Testing:", Xt_te.shape)
+
+print("Target Images Per Class: 10")
+
+
+# ==========================================
+# BUILD CNN BASE MODEL
+# ==========================================
+
+def conv_base():
+
+    return keras.Sequential([
+
+        keras.Input(shape=(28, 28, 1)),
+
+        layers.Conv2D(
+            32,
+            3,
+            activation="relu"
+        ),
+
+        layers.MaxPooling2D(),
+
+        layers.Conv2D(
+            64,
+            3,
+            activation="relu"
+        ),
+
+        layers.MaxPooling2D(),
+
+        layers.Conv2D(
+            64,
+            3,
+            activation="relu"
+        ),
+
+        layers.Flatten()
+
+    ], name="conv_base")
+
+
+# Classification Head
+
+def head(base, name):
+
+    return keras.Sequential([
+
+        base,
+
+        layers.Dense(
+            64,
+            activation="relu"
+        ),
+
+        layers.Dropout(0.3),
+
+        layers.Dense(
+            5,
+            activation="softmax"
+        )
+
+    ], name=name)
+
+
+# ==========================================
+# STEP 1: PRE-TRAIN SOURCE MODEL
+# ==========================================
+
+print("\n===== SOURCE MODEL TRAINING =====")
+
+source_base = conv_base()
+
+source_model = head(
+    source_base,
+    "source_model"
+)
+
+source_model.compile(
+
+    optimizer="adam",
+
+    loss="sparse_categorical_crossentropy",
+
+    metrics=["accuracy"]
+
+)
+
+source_model.summary()
+
+print("\nTraining Source Model...", flush=True)
+
+source_model.fit(
+
+    Xs,
+
+    ys,
+
+    epochs=3,
+
+    batch_size=128,
+
+    verbose=2
+
+)
+
+source_accuracy = source_model.evaluate(
+
+    Xs_te,
+
+    ys_te,
+
+    verbose=0
+
+)[1]
+
+print(
+    "\nSource Task Test Accuracy:",
+    round(source_accuracy, 4)
+)
+
+
+# ==========================================
+# TARGET MODEL TRAINING FUNCTION
+# ==========================================
+
+results = {}
+
+
+def train_target(
+    model,
+    name,
+    epochs=60,
+    lr=1e-3
+):
+
+    print(
+        f"\nTraining: {name}",
+        flush=True
+    )
+
+    model.compile(
+
+        optimizer=keras.optimizers.Adam(lr),
+
+        loss="sparse_categorical_crossentropy",
+
+        metrics=["accuracy"]
+
+    )
+
+    h = model.fit(
+
+        Xt,
+
+        yt,
+
+        epochs=epochs,
+
+        batch_size=10,
+
+        verbose=2,
+
+        validation_data=(Xt_te, yt_te)
+
+    )
+
+    acc = model.evaluate(
+
+        Xt_te,
+
+        yt_te,
+
+        verbose=0
+
+    )[1]
+
+    results[name] = (
+
+        acc,
+
+        h.history["val_accuracy"]
+
+    )
+
+    print(
+        f"\n{name} Test Accuracy: {acc:.4f}"
+    )
+
+
+# ==========================================
+# STEP 2: TRAIN MODEL FROM SCRATCH
+# ==========================================
+
+print("\n===== MODEL 1: FROM SCRATCH =====")
+
+scratch_model = head(
+
+    conv_base(),
+
+    "scratch"
+
+)
+
+train_target(
+
+    scratch_model,
+
+    "From scratch (random weights)"
+
+)
+
+
+# ==========================================
+# STEP 3: FEATURE EXTRACTION
+# ==========================================
+
+print("\n===== MODEL 2: FEATURE EXTRACTION =====")
+
+fe_base = conv_base()
+
+fe_base.set_weights(
+    source_base.get_weights()
+)
+
+# Freeze Pre-trained Layers
+
+fe_base.trainable = False
+
+fe_model = head(
+
+    fe_base,
+
+    "feature_extraction"
+
+)
+
+train_target(
+
+    fe_model,
+
+    "Transfer: feature extraction (frozen)"
+
+)
+
+frozen_parameters = sum(
+
+    np.prod(w.shape)
+
+    for w in fe_model.trainable_weights
+
+)
+
+print(
+    "\nTrainable Parameters:",
+    frozen_parameters
+)
+
+print(
+    "Total Parameters:",
+    fe_model.count_params()
+)
+
+
+# ==========================================
+# STEP 4: FINE-TUNING
+# ==========================================
+
+print("\n===== MODEL 3: FINE-TUNING =====")
+
+# Unfreeze Pre-trained Layers
+
+fe_base.trainable = True
+
+train_target(
+
+    fe_model,
+
+    "Transfer: fine-tuned",
+
+    epochs=30,
+
+    lr=1e-4
+
+)
+
+
+# ==========================================
+# COMPARE MODEL ACCURACIES
+# ==========================================
+
+print("\n===== MNIST MODEL COMPARISON =====")
+
+for name, (acc, curve) in results.items():
+
+    print(
+        f"{name}: {acc * 100:.2f}%"
+    )
+
+
+# Plot Learning Curves
+
+plt.figure(figsize=(9, 4))
+
+for name, (acc, curve) in results.items():
+
+    plt.plot(
+
+        range(1, len(curve) + 1),
+
+        curve,
+
+        label=f"{name} ({acc:.3f})"
+
+    )
+
+plt.xlabel("Epoch")
+
+plt.ylabel("Target Test Accuracy")
+
+plt.title("Learning Digits 5-9 from 50 Images")
+
+plt.legend()
+
+plt.grid(True)
+
+plt.tight_layout()
+
+plt.show()
+
+
+# Plot Accuracy Comparison
+
+names = list(results)
+
+accs = [
+    results[n][0] for n in names
+]
+
+plt.figure(figsize=(8, 3.5))
+
+plt.barh(
+
+    names,
+
+    accs,
+
+    color=[
+        "grey",
+        "tab:blue",
+        "tab:green"
+    ]
+
+)
+
+plt.xlim(0, 1)
+
+for i, a in enumerate(accs):
+
+    plt.text(
+
+        a + 0.01,
+
+        i,
+
+        f"{a:.3f}",
+
+        va="center"
+
+    )
+
+plt.title("Target Task Accuracy")
+
+plt.xlabel("Accuracy")
+
+plt.tight_layout()
+
+plt.show()
+
+print("\nPart A Completed Successfully!")
+
+
+# ==========================================
+# PART B: MOBILENETV2 FLOWER CLASSIFICATION
+# ==========================================
+
+print("\n===== PART B: FLOWER CLASSIFICATION =====")
+
+print("Downloading Flower Dataset...", flush=True)
+
+url = (
+    "https://storage.googleapis.com/"
+    "download.tensorflow.org/"
+    "example_images/flower_photos.tgz"
+)
+
+# Download and Extract Flower Dataset
+
+download_path = pathlib.Path(
+
+    keras.utils.get_file(
+
+        fname="flower_photos",
+
+        origin=url,
+
+        untar=True
+
+    )
+
+)
+
+# Locate Extracted Dataset Directory
+
+possible_paths = [
+
+    download_path / "flower_photos",
+
+    download_path,
+
+    download_path.parent / "flower_photos",
+
+    download_path.parent /
+    "flower_photos_extracted" /
+    "flower_photos"
+
+]
+
+data_dir = None
+
+for p in possible_paths:
+
+    if (p / "daisy").is_dir():
+
+        data_dir = p
+
+        break
+
+if data_dir is None:
+
+    raise FileNotFoundError(
+        "Extracted flower dataset not found."
+    )
+
+print("Flower Dataset Loaded Successfully!")
+
+print("Dataset Path:", data_dir)
+
+IMG = (160, 160)
+
+BATCH_SIZE = 32
+
+
+# ==========================================
+# PREPARE TRAINING AND VALIDATION DATA
+# ==========================================
+
+train_ds = keras.utils.image_dataset_from_directory(
+
+    data_dir,
+
+    validation_split=0.2,
+
+    subset="training",
+
+    seed=1,
+
+    image_size=IMG,
+
+    batch_size=BATCH_SIZE
+
+)
+
+val_ds = keras.utils.image_dataset_from_directory(
+
+    data_dir,
+
+    validation_split=0.2,
+
+    subset="validation",
+
+    seed=1,
+
+    image_size=IMG,
+
+    batch_size=BATCH_SIZE
+
+)
+
+class_names = train_ds.class_names
+
+print("\nFlower Classes:", class_names)
+
+print("Total Classes:", len(class_names))
+
+train_ds = train_ds.prefetch(
+    tf.data.AUTOTUNE
+)
+
+val_ds = val_ds.prefetch(
+    tf.data.AUTOTUNE
+)
+
+
+# ==========================================
+# LOAD PRE-TRAINED MOBILENETV2
+# ==========================================
+
+print(
+    "\nLoading MobileNetV2 ImageNet Weights...",
+    flush=True
+)
+
+base = keras.applications.MobileNetV2(
+
+    input_shape=IMG + (3,),
+
+    include_top=False,
+
+    weights="imagenet"
+
+)
+
+base.trainable = False
+
+print("MobileNetV2 Loaded Successfully!")
+
+
+# ==========================================
+# BUILD FLOWER CLASSIFICATION MODEL
+# ==========================================
+
+inputs = keras.Input(
+    shape=IMG + (3,)
+)
+
+# Data Augmentation
+
+x = layers.RandomFlip(
+    "horizontal"
+)(inputs)
+
+x = layers.RandomRotation(
+    0.1
+)(x)
+
+
+# Preprocess Images
+
+x = keras.applications.mobilenet_v2.preprocess_input(
+    x
+)
+
+x = base(
+    x,
+    training=False
+)
+
+x = layers.GlobalAveragePooling2D()(x)
+
+x = layers.Dropout(0.2)(x)
+
+outputs = layers.Dense(
+
+    len(class_names),
+
+    activation="softmax"
+
+)(x)
+
+flower_model = keras.Model(
+
+    inputs,
+
+    outputs,
+
+    name="flower_classifier"
+
+)
+
+flower_model.summary()
+
+
+# ==========================================
+# TRAIN FROZEN MOBILENETV2 MODEL
+# ==========================================
+
+flower_model.compile(
+
+    optimizer="adam",
+
+    loss="sparse_categorical_crossentropy",
+
+    metrics=["accuracy"]
+
+)
+
+print(
+    "\nTraining Frozen MobileNetV2 Model...",
+    flush=True
+)
+
+flower_hist = flower_model.fit(
+
+    train_ds,
+
+    validation_data=val_ds,
+
+    epochs=5,
+
+    verbose=2
+
+)
+
+flower_frozen_accuracy = flower_model.evaluate(
+
+    val_ds,
+
+    verbose=0
+
+)[1]
+
+print(
+
+    "\nValidation Accuracy Before Fine-Tuning:",
+
+    round(flower_frozen_accuracy, 4)
+
+)
+
+
+# ==========================================
+# FINE-TUNE MOBILENETV2 MODEL
+# ==========================================
+
+print("\nFine-Tuning MobileNetV2 Model...")
+
+base.trainable = True
+
+# Freeze First 100 Layers
+
+for layer in base.layers[:100]:
+
+    layer.trainable = False
+
+flower_model.compile(
+
+    optimizer=keras.optimizers.Adam(1e-5),
+
+    loss="sparse_categorical_crossentropy",
+
+    metrics=["accuracy"]
+
+)
+
+fine_hist = flower_model.fit(
+
+    train_ds,
+
+    validation_data=val_ds,
+
+    epochs=5,
+
+    verbose=2
+
+)
+
+flower_final_accuracy = flower_model.evaluate(
+
+    val_ds,
+
+    verbose=0
+
+)[1]
+
+print(
+
+    "\nValidation Accuracy After Fine-Tuning:",
+
+    round(flower_final_accuracy, 4)
+
+)
+
+
+# ==========================================
+# FLOWER MODEL ACCURACY GRAPH
+# ==========================================
+
+train_acc = (
+
+    flower_hist.history["accuracy"]
+
+    + fine_hist.history["accuracy"]
+
+)
+
+val_acc = (
+
+    flower_hist.history["val_accuracy"]
+
+    + fine_hist.history["val_accuracy"]
+
+)
+
+plt.figure(figsize=(8, 4))
+
+plt.plot(
+
+    range(1, 11),
+
+    train_acc,
+
+    label="Training Accuracy"
+
+)
+
+plt.plot(
+
+    range(1, 11),
+
+    val_acc,
+
+    label="Validation Accuracy"
+
+)
+
+plt.axvline(
+
+    5.5,
+
+    color="grey",
+
+    linestyle="--",
+
+    label="Fine-Tuning Starts"
+
+)
+
+plt.xlabel("Epoch")
+
+plt.ylabel("Accuracy")
+
+plt.title("MobileNetV2 Flower Classification")
+
+plt.legend()
+
+plt.grid(True)
+
+plt.tight_layout()
+
+plt.show()
+
+print("\nPart B Completed Successfully!")
+
+
+# ==========================================
+# FINAL RESULTS
+# ==========================================
+
+print("\n========== FINAL RESULTS ==========")
+
+print("\nPART A: MNIST TRANSFER LEARNING")
+
+print("Source Training Images:", len(Xs))
+
+print("Target Training Images:", len(Xt))
+
+print("Target Testing Images:", len(Xt_te))
+
+print(
+
+    f"Source Model Accuracy: "
+
+    f"{source_accuracy * 100:.2f}%"
+
+)
+
+for name, (acc, curve) in results.items():
+
+    print(
+        f"{name}: {acc * 100:.2f}%"
+    )
+
+print("\nPART B: FLOWER CLASSIFICATION")
+
+print("Model: MobileNetV2")
+
+print("Flower Classes:", class_names)
+
+print(
+
+    f"Before Fine-Tuning: "
+
+    f"{flower_frozen_accuracy * 100:.2f}%"
+
+)
+
+print(
+
+    f"After Fine-Tuning: "
+
+    f"{flower_final_accuracy * 100:.2f}%"
+
+)
+
+print("\n===================================")
+
+print("\nPractical 6a Completed Successfully!")
+
+
+===== Practical 6B: P6B.py =====
+
+#P6 B : Time Series Forecasting and Anomaly Detection
+#daily-min-temperatures.csv yeh file lagegi 
+
+print("Practical 6b Started...", flush=True)
+
+import os as _practical_os
+_practical_os.chdir(_practical_os.path.dirname(_practical_os.path.abspath(__file__)))
+
+import os
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import tensorflow as tf
+
+from tensorflow import keras
+from tensorflow.keras import layers
+
+from sklearn.preprocessing import MinMaxScaler
+
+from sklearn.metrics import (
+    mean_squared_error,
+    mean_absolute_error
+)
+
+tf.random.set_seed(42)
+np.random.seed(42)
+
+print("TensorFlow Version:", tf.__version__)
+
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
+
+
+# ==========================================
+# PART A: SALES FORECASTING USING MLP
+# ==========================================
+
+print("\n===== PART A: SALES FORECASTING =====")
+
+sales = np.array([
+
+    10, 12, 13, 12, 14,
+    15, 16, 18, 17, 19
+
+]).reshape(-1, 1)
+
+print("Original Sales Data:", sales.flatten())
+
+
+# Normalize Sales Data
+
+scaler = MinMaxScaler()
+
+sales_scaled = scaler.fit_transform(
+    sales
+).flatten()
+
+n_steps = 3
+
+
+# Create Sliding Windows
+
+X = np.array([
+
+    sales_scaled[i:i + n_steps]
+
+    for i in range(
+        len(sales_scaled) - n_steps
+    )
+
+])
+
+y = np.array([
+
+    sales_scaled[i + n_steps]
+
+    for i in range(
+        len(sales_scaled) - n_steps
+    )
+
+])
+
+print("\nSliding Windows (Scaled):")
+
+print(X.round(3))
+
+print("\nTargets:")
+
+print(y.round(3))
+
+
+# ==========================================
+# BUILD MLP MODEL
+# ==========================================
+
+mlp = keras.Sequential([
+
+    keras.Input(shape=(n_steps,)),
+
+    layers.Dense(
+        8,
+        activation="relu"
+    ),
+
+    layers.Dense(1)
+
+], name="sales_forecasting_mlp")
+
+mlp.compile(
+
+    optimizer=keras.optimizers.Adam(0.01),
+
+    loss="mse"
+
+)
+
+mlp.summary()
+
+
+# Train MLP Model
+
+print("\nTraining MLP Model...", flush=True)
+
+mlp.fit(
+
+    X,
+
+    y,
+
+    epochs=500,
+
+    verbose=0
+
+)
+
+print("MLP Training Completed!")
+
+
+# Predict Sales for Day 11
+
+x_input = scaler.transform(
+
+    np.array([18, 17, 19]).reshape(-1, 1)
+
+).reshape(1, n_steps)
+
+y_pred = scaler.inverse_transform(
+
+    mlp.predict(
+        x_input,
+        verbose=0
+    )
+
+)[0][0]
+
+print("\n===== SALES FORECASTING RESULT =====")
+
+print("Previous Sales: 18, 17, 19")
+
+print(
+    f"Predicted Sales on Day 11: {y_pred:.2f}"
+)
+
+print("\nPart A Completed Successfully!")
+
+
+# ==========================================
+# PART B: TEMPERATURE FORECASTING
+# ==========================================
+
+print("\n===== PART B: TEMPERATURE FORECASTING =====")
+
+path = "daily-min-temperatures.csv"
+
+url = (
+    "https://raw.githubusercontent.com/"
+    "jbrownlee/Datasets/master/"
+    "daily-min-temperatures.csv"
+)
+
+
+# Load Dataset
+
+if os.path.exists(path):
+
+    print("Loading Local Dataset...")
+
+    df = pd.read_csv(
+        path,
+        parse_dates=["Date"]
+    )
+
+else:
+
+    print("Downloading Dataset...", flush=True)
+
+    df = pd.read_csv(
+        url,
+        parse_dates=["Date"]
+    )
+
+    df.to_csv(
+        path,
+        index=False
+    )
+
+print("Dataset Loaded Successfully!")
+
+
+# Display Dataset Information
+
+print("\n===== DATASET INFORMATION =====")
+
+print(df.head())
+
+print("\nTotal Rows:", len(df))
+
+print(
+    "Starting Date:",
+    df.Date.min().date()
+)
+
+print(
+    "Ending Date:",
+    df.Date.max().date()
+)
+
+print("\nTemperature Statistics:")
+
+print(
+    df["Temp"].describe().round(2)
+)
+
+
+# ==========================================
+# PLOT ORIGINAL TEMPERATURE DATA
+# ==========================================
+
+plt.figure(figsize=(12, 3))
+
+plt.plot(
+
+    df.Date,
+
+    df.Temp,
+
+    lw=0.6
+
+)
+
+plt.title(
+    "Daily Minimum Temperature, Melbourne"
+)
+
+plt.xlabel("Date")
+
+plt.ylabel("Temperature (°C)")
+
+plt.grid(True)
+
+plt.tight_layout()
+
+plt.show()
+
+
+# ==========================================
+# DATA PREPROCESSING
+# ==========================================
+
+print("\nPreprocessing Temperature Data...")
+
+data = df["Temp"].values.astype("float32")
+
+split = int(len(data) * 0.8)
+
+
+# Calculate Statistics from Training Data Only
+
+mean = data[:split].mean()
+
+std = data[:split].std()
+
+norm = (data - mean) / std
+
+print(
+    f"Training Mean: {mean:.3f}"
+)
+
+print(
+    f"Training Standard Deviation: {std:.3f}"
+)
+
+print("Training Records:", split)
+
+print("Testing Records:", len(data) - split)
+
+
+# Create 14-Day Sliding Windows
+
+seq_length = 14
+
+def windows(series):
+
+    X = np.array([
+
+        series[i:i + seq_length]
+
+        for i in range(
+            len(series) - seq_length
+        )
+
+    ])
+
+    return X[..., None], series[seq_length:]
+
+
+X_train, y_train = windows(
+
+    norm[:split]
+
+)
+
+X_test, y_test = windows(
+
+    norm[split - seq_length:]
+
+)
+
+print("\n===== TRAINING AND TESTING DATA =====")
+
+print("X_train:", X_train.shape)
+
+print("y_train:", y_train.shape)
+
+print("X_test:", X_test.shape)
+
+print("y_test:", y_test.shape)
+
+print("Sequence Length:", seq_length)
+
+
+# ==========================================
+# BUILD RNN AND LSTM MODELS
+# ==========================================
+
+def build(kind):
+
+    if kind == "SimpleRNN":
+
+        rnn = layers.SimpleRNN(
+
+            32,
+
+            activation="tanh"
+
+        )
+
+    else:
+
+        rnn = layers.LSTM(32)
+
+    model = keras.Sequential([
+
+        keras.Input(
+            shape=(seq_length, 1)
+        ),
+
+        rnn,
+
+        layers.Dense(1)
+
+    ], name=kind)
+
+    model.compile(
+
+        optimizer="adam",
+
+        loss="mse"
+
+    )
+
+    return model
+
+
+# ==========================================
+# TRAIN SIMPLERNN AND LSTM
+# ==========================================
+
+models = {}
+
+preds = {}
+
+histories = {}
+
+for kind in ["SimpleRNN", "LSTM"]:
+
+    print(
+        f"\n===== TRAINING {kind} MODEL =====",
+        flush=True
+    )
+
+    m = build(kind)
+
+    m.summary()
+
+    history = m.fit(
+
+        X_train,
+
+        y_train,
+
+        epochs=20,
+
+        batch_size=32,
+
+        validation_split=0.1,
+
+        verbose=2,
+
+        callbacks=[
+
+            keras.callbacks.EarlyStopping(
+
+                patience=4,
+
+                restore_best_weights=True
+
+            )
+
+        ]
+
+    )
+
+    p = (
+
+        m.predict(
+            X_test,
+            verbose=0
+        ).ravel() * std + mean
+
+    )
+
+    models[kind] = m
+
+    preds[kind] = p
+
+    histories[kind] = history.history
+
+    print(
+        f"{kind} Training Completed!"
+    )
+
+
+# ==========================================
+# EVALUATE FORECASTING MODELS
+# ==========================================
+
+true = y_test * std + mean
+
+# Naive Baseline: Tomorrow = Today
+
+naive = data[split - 1:-1]
+
+print("\n===== MODEL COMPARISON =====")
+
+print(
+    f"{'Model':<22}"
+    f"{'RMSE':>8}"
+    f"{'MAE':>8}"
+)
+
+evaluation = {}
+
+all_predictions = {
+
+    "Naive (yesterday)": naive,
+
+    "SimpleRNN": preds["SimpleRNN"],
+
+    "LSTM": preds["LSTM"]
+
+}
+
+for name, p in all_predictions.items():
+
+    rmse = np.sqrt(
+
+        mean_squared_error(
+            true,
+            p
+        )
+
+    )
+
+    mae = mean_absolute_error(
+        true,
+        p
+    )
+
+    evaluation[name] = (rmse, mae)
+
+    print(
+
+        f"{name:<22}"
+
+        f"{rmse:8.3f}"
+
+        f"{mae:8.3f}"
+
+    )
+
+
+# Display Sample Predictions
+
+print("\n===== SAMPLE LSTM PREDICTIONS =====")
+
+for t, p in zip(
+
+    true[:5],
+
+    preds["LSTM"][:5]
+
+):
+
+    print(
+
+        f"Actual: {t:.2f} °C | "
+
+        f"Predicted: {p:.2f} °C"
+
+    )
+
+
+# ==========================================
+# PLOT ACTUAL VS PREDICTED TEMPERATURE
+# ==========================================
+
+dates = df.Date.values[split:]
+
+plt.figure(figsize=(12, 4.5))
+
+plt.plot(
+
+    dates,
+
+    true,
+
+    label="Actual Temperature",
+
+    lw=1
+
+)
+
+plt.plot(
+
+    dates,
+
+    preds["LSTM"],
+
+    label="LSTM Predicted",
+
+    lw=1
+
+)
+
+plt.xlabel("Date")
+
+plt.ylabel("Temperature (°C)")
+
+plt.title(
+    "Daily Minimum Temperature: Actual vs Predicted"
+)
+
+plt.legend()
+
+plt.grid(True)
+
+plt.tight_layout()
+
+plt.show()
+
+print("\nPart B Completed Successfully!")
+
+
+# ==========================================
+# PART C: ANOMALY DETECTION
+# ==========================================
+
+print("\n===== PART C: ANOMALY DETECTION =====")
+
+print(
+    "Calculating Forecast Errors...",
+    flush=True
+)
+
+
+# Predict Training Data
+
+train_pred = (
+
+    models["LSTM"].predict(
+
+        X_train,
+
+        verbose=0
+
+    ).ravel() * std + mean
+
+)
+
+
+# Calculate Training Errors
+
+train_err = np.abs(
+
+    y_train * std + mean - train_pred
+
+)
+
+
+# Calculate Anomaly Threshold
+
+threshold = (
+
+    train_err.mean()
+
+    + 3 * train_err.std()
+
+)
+
+
+# Calculate Testing Errors
+
+test_err = np.abs(
+
+    true - preds["LSTM"]
+
+)
+
+
+# Identify Anomalies
+
+anom = test_err > threshold
+
+print("\n===== ANOMALY DETECTION RESULTS =====")
+
+print(
+    f"Mean Training Error: {train_err.mean():.2f}"
+)
+
+print(
+    f"Error Threshold: {threshold:.2f} °C"
+)
+
+print(
+    "Total Testing Days:",
+    len(anom)
+)
+
+print(
+    "Anomalies Detected:",
+    anom.sum()
+)
+
+
+# Display Anomaly Details
+
+anomaly_df = pd.DataFrame({
+
+    "Date": pd.to_datetime(
+        dates[anom]
+    ).date,
+
+    "Actual": true[anom].round(1),
+
+    "Predicted": preds["LSTM"][anom].round(1),
+
+    "Error": test_err[anom].round(1)
+
+})
+
+print("\nDetected Anomalies:")
+
+if anomaly_df.empty:
+
+    print("No Anomalies Detected.")
+
+else:
+
+    print(
+        anomaly_df.to_string(index=False)
+    )
+
+
+# ==========================================
+# PLOT DETECTED ANOMALIES
+# ==========================================
+
+plt.figure(figsize=(12, 4))
+
+plt.plot(
+
+    dates,
+
+    true,
+
+    lw=0.8,
+
+    label="Temperature"
+
+)
+
+plt.scatter(
+
+    dates[anom],
+
+    true[anom],
+
+    color="red",
+
+    zorder=3,
+
+    label="Anomaly"
+
+)
+
+plt.title(
+    "Anomalous Days Detected by LSTM Forecaster"
+)
+
+plt.xlabel("Date")
+
+plt.ylabel("Temperature (°C)")
+
+plt.legend()
+
+plt.grid(True)
+
+plt.tight_layout()
+
+plt.show()
+
+print("\nPart C Completed Successfully!")
+
+
+# ==========================================
+# FINAL RESULTS
+# ==========================================
+
+print("\n========== FINAL RESULTS ==========")
+
+print("\nPART A: SALES FORECASTING")
+
+print(
+
+    f"Predicted Sales on Day 11: "
+
+    f"{y_pred:.2f}"
+
+)
+
+print("\nPART B: TEMPERATURE FORECASTING")
+
+print("Total Records:", len(df))
+
+print("Training Windows:", len(X_train))
+
+print("Testing Windows:", len(X_test))
+
+print("Lookback Window:", seq_length)
+
+for name, (rmse, mae) in evaluation.items():
+
+    print(
+
+        f"{name}: "
+
+        f"RMSE = {rmse:.3f}, "
+
+        f"MAE = {mae:.3f}"
+
+    )
+
+print("\nPART C: ANOMALY DETECTION")
+
+print(
+    f"Anomaly Threshold: {threshold:.2f} °C"
+)
+
+print(
+    "Total Anomalies:",
+    anom.sum()
+)
+
+print(
+    "Total Testing Days:",
+    len(anom)
+)
+
+print("\n===================================")
+
+print("\nPractical 6b Completed Successfully!")
+
+
+===== Practical 7: P7.py =====
+
+#P7 : ML Pipeline with Automated Feature Engineering and Model Selection
+
+print("Practical 7 Started...", flush=True)
+
+import os as _practical_os
+_practical_os.chdir(_practical_os.path.dirname(_practical_os.path.abspath(__file__)))
+
+import os
+import re
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import joblib
+import sklearn
+
+from sklearn.model_selection import (
+    train_test_split,
+    GridSearchCV,
+    StratifiedKFold
+)
+
+from sklearn.pipeline import Pipeline
+
+from sklearn.compose import (
+    ColumnTransformer,
+    make_column_selector
+)
+
+from sklearn.preprocessing import (
+    OneHotEncoder,
+    StandardScaler,
+    FunctionTransformer
+)
+
+from sklearn.impute import SimpleImputer
+
+from sklearn.feature_selection import (
+    SelectKBest,
+    mutual_info_classif
+)
+
+from sklearn.linear_model import LogisticRegression
+
+from sklearn.ensemble import (
+    RandomForestClassifier,
+    HistGradientBoostingClassifier
+)
+
+from sklearn.svm import SVC
+
+from sklearn.neighbors import KNeighborsClassifier
+
+from sklearn.metrics import (
+    classification_report,
+    ConfusionMatrixDisplay,
+    accuracy_score
+)
+
+print("Scikit-learn Version:", sklearn.__version__)
+
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
+
+np.random.seed(42)
+
+
+# ==========================================
+# STEP 1: LOAD TITANIC DATASET
+# ==========================================
+
+print("\n===== LOADING DATASET =====")
+
+path = "titanic.csv"
+
+url = (
+    "https://raw.githubusercontent.com/"
+    "datasciencedojo/datasets/master/titanic.csv"
+)
+
+if os.path.exists(path):
+
+    print("Loading Local Dataset...")
+
+    df = pd.read_csv(path)
+
+else:
+
+    print("Downloading Titanic Dataset...", flush=True)
+
+    df = pd.read_csv(url)
+
+    df.to_csv(path, index=False)
+
+print("Dataset Loaded Successfully!")
+
+print("\nDataset Shape:", df.shape)
+
+print("\nFirst Five Records:")
+
+print(df.head().to_string())
+
+
+# ==========================================
+# STEP 2: DATASET ANALYSIS
+# ==========================================
+
+print("\n===== DATASET ANALYSIS =====")
+
+print("Total Passengers:", len(df))
+
+print("Total Columns:", len(df.columns))
+
+print("\nMissing Values:")
+
+print(
+    df.isna().sum()[df.isna().sum() > 0]
+)
+
+print(
+    "\nSurvival Rate:",
+    round(df.Survived.mean(), 3)
+)
+
+print(
+    "Total Survived:",
+    df.Survived.sum()
+)
+
+print(
+    "Total Died:",
+    len(df) - df.Survived.sum()
+)
+
+
+# ==========================================
+# STEP 3: TRAIN AND TEST SPLIT
+# ==========================================
+
+X = df.drop(
+    columns=["Survived", "PassengerId"]
+)
+
+y = df["Survived"]
+
+X_train, X_test, y_train, y_test = (
+    train_test_split(
+
+        X,
+
+        y,
+
+        test_size=0.2,
+
+        stratify=y,
+
+        random_state=42
+
+    )
+)
+
+print("\n===== TRAINING AND TESTING DATA =====")
+
+print("X_train:", X_train.shape)
+
+print("X_test:", X_test.shape)
+
+print("y_train:", y_train.shape)
+
+print("y_test:", y_test.shape)
+
+
+# ==========================================
+# STEP 4: AUTOMATED FEATURE ENGINEERING
+# ==========================================
+
+print("\n===== FEATURE ENGINEERING =====")
+
+
+def engineer_features(d):
+
+    d = d.copy()
+
+    # Extract Passenger Title
+
+    d["Title"] = d["Name"].str.extract(
+
+        r",\s*([^\.]+)\.",
+
+        expand=False
+
+    ).str.strip()
+
+    d["Title"] = d["Title"].replace({
+
+        "Mlle": "Miss",
+
+        "Ms": "Miss",
+
+        "Mme": "Mrs"
+
+    })
+
+    d.loc[
+
+        ~d["Title"].isin(
+            ["Mr", "Mrs", "Miss", "Master"]
+        ),
+
+        "Title"
+
+    ] = "Rare"
+
+
+    # Calculate Family Size
+
+    d["FamilySize"] = (
+
+        d["SibSp"] + d["Parch"] + 1
+
+    )
+
+
+    # Identify Passengers Travelling Alone
+
+    d["IsAlone"] = (
+
+        d["FamilySize"] == 1
+
+    ).astype(int)
+
+
+    # Calculate Fare Per Person
+
+    d["FarePerPerson"] = (
+
+        d["Fare"] / d["FamilySize"]
+
+    )
+
+
+    # Identify Cabin Availability
+
+    d["HasCabin"] = (
+
+        d["Cabin"].notna()
+
+    ).astype(int)
+
+
+    # Extract Deck Information
+
+    d["Deck"] = (
+
+        d["Cabin"].str[0].fillna("U")
+
+    )
+
+
+    # Extract Ticket Prefix
+
+    d["TicketPrefix"] = (
+
+        d["Ticket"].str.contains(
+            r"[A-Za-z]",
+            na=False
+        )
+
+    ).astype(int)
+
+
+    # Identify Missing Age
+
+    d["AgeMissing"] = (
+
+        d["Age"].isna()
+
+    ).astype(int)
+
+
+    # Remove Unnecessary Columns
+
+    return d.drop(
+
+        columns=["Name", "Ticket", "Cabin"]
+
+    )
+
+
+fe = FunctionTransformer(engineer_features)
+
+engineered_data = fe.fit_transform(X_train)
+
+print("\nEngineered Features:")
+
+print(
+    engineered_data.head().to_string()
+)
+
+print("\nFeature Engineering Completed!")
+
+
+# ==========================================
+# STEP 5: DATA PREPROCESSING
+# ==========================================
+
+print("\n===== DATA PREPROCESSING =====")
+
+numeric = make_column_selector(
+
+    dtype_include=np.number
+
+)
+
+categorical = make_column_selector(
+
+    dtype_exclude=np.number
+
+)
+
+
+# Numerical Preprocessing
+
+numeric_pipeline = Pipeline([
+
+    (
+        "impute",
+        SimpleImputer(strategy="median")
+    ),
+
+    (
+        "scale",
+        StandardScaler()
+    )
+
+])
+
+
+# Categorical Preprocessing
+
+categorical_pipeline = Pipeline([
+
+    (
+        "impute",
+        SimpleImputer(
+            strategy="most_frequent"
+        )
+    ),
+
+    (
+        "onehot",
+        OneHotEncoder(
+
+            handle_unknown="ignore",
+
+            sparse_output=False
+
+        )
+    )
+
+])
+
+
+# Combine Preprocessing Pipelines
+
+preprocess = ColumnTransformer([
+
+    (
+        "num",
+        numeric_pipeline,
+        numeric
+    ),
+
+    (
+        "cat",
+        categorical_pipeline,
+        categorical
+    )
+
+])
+
+print("Numerical Preprocessing Ready.")
+
+print("Categorical Preprocessing Ready.")
+
+
+# ==========================================
+# STEP 6: BUILD MACHINE LEARNING PIPELINE
+# ==========================================
+
+print("\n===== BUILDING ML PIPELINE =====")
+
+pipe = Pipeline([
+
+    (
+        "features",
+        fe
+    ),
+
+    (
+        "preprocess",
+        preprocess
+    ),
+
+    (
+        "select",
+        SelectKBest(
+
+            mutual_info_classif,
+
+            k=15
+
+        )
+    ),
+
+    (
+        "model",
+        LogisticRegression(
+            max_iter=1000
+        )
+    )
+
+])
+
+print("ML Pipeline Created Successfully!")
+
+print("\nPipeline Steps:")
+
+for name, step in pipe.steps:
+
+    print(name, ":", type(step).__name__)
+
+
+# ==========================================
+# STEP 7: AUTOMATED MODEL SELECTION
+# ==========================================
+
+print("\n===== AUTOMATED MODEL SELECTION =====")
+
+param_grid = [
+
+    # Logistic Regression
+
+    {
+
+        "model": [
+
+            LogisticRegression(
+                max_iter=2000
+            )
+
+        ],
+
+        "model__C": [0.1, 1, 10],
+
+        "select__k": [10, 15, "all"]
+
+    },
+
+
+    # Random Forest
+
+    {
+
+        "model": [
+
+            RandomForestClassifier(
+                random_state=42
+            )
+
+        ],
+
+        "model__n_estimators": [200],
+
+        "model__max_depth": [4, 6, None],
+
+        "select__k": [15, "all"]
+
+    },
+
+
+    # Histogram Gradient Boosting
+
+    {
+
+        "model": [
+
+            HistGradientBoostingClassifier(
+                random_state=42
+            )
+
+        ],
+
+        "model__learning_rate": [0.05, 0.1],
+
+        "model__max_depth": [3, None],
+
+        "select__k": [15, "all"]
+
+    },
+
+
+    # Support Vector Machine
+
+    {
+
+        "model": [
+
+            SVC(
+
+                probability=True,
+
+                random_state=42
+
+            )
+
+        ],
+
+        "model__C": [0.5, 1, 5],
+
+        "model__gamma": ["scale"],
+
+        "select__k": [15, "all"]
+
+    },
+
+
+    # K-Nearest Neighbors
+
+    {
+
+        "model": [
+
+            KNeighborsClassifier()
+
+        ],
+
+        "model__n_neighbors": [5, 9, 15],
+
+        "select__k": [10, 15]
+
+    }
+
+]
+
+
+# Stratified 5-Fold Cross Validation
+
+cv = StratifiedKFold(
+
+    n_splits=5,
+
+    shuffle=True,
+
+    random_state=42
+
+)
+
+
+# Grid Search
+
+search = GridSearchCV(
+
+    pipe,
+
+    param_grid,
+
+    cv=cv,
+
+    scoring="accuracy",
+
+    n_jobs=1,
+
+    verbose=2
+
+)
+
+print("\nStarting GridSearchCV...", flush=True)
+
+print("Evaluating 35 Model Configurations.")
+
+print("Total Cross-Validation Fits: 175")
+
+search.fit(X_train, y_train)
+
+print("\nGrid Search Completed Successfully!")
+
+
+# ==========================================
+# STEP 8: DISPLAY BEST MODEL
+# ==========================================
+
+print("\n===== BEST MODEL RESULTS =====")
+
+print(
+
+    "Pipelines Evaluated:",
+
+    len(search.cv_results_["params"]),
+
+    "x 5 Folds"
+
+)
+
+print(
+
+    "Best CV Accuracy:",
+
+    round(search.best_score_, 4)
+
+)
+
+best_params = {
+
+    k: (
+
+        type(v).__name__
+
+        if k == "model"
+
+        else v
+
+    )
+
+    for k, v in search.best_params_.items()
+
+}
+
+print("\nBest Pipeline Parameters:")
+
+for key, value in best_params.items():
+
+    print(key, ":", value)
+
+
+# ==========================================
+# STEP 9: COMPARE ALL ALGORITHMS
+# ==========================================
+
+res = pd.DataFrame(
+    search.cv_results_
+)
+
+res["algorithm"] = res["param_model"].apply(
+
+    lambda m: type(m).__name__
+
+)
+
+best_per_algo = (
+
+    res.sort_values(
+
+        "mean_test_score",
+
+        ascending=False
+
+    )
+
+    .groupby("algorithm")
+
+    .head(1)
+
+)
+
+print("\n===== ALGORITHM COMPARISON =====")
+
+print(
+
+    best_per_algo[[
+
+        "algorithm",
+
+        "mean_test_score",
+
+        "std_test_score"
+
+    ]].round(4).to_string(index=False)
+
+)
+
+
+# Plot Algorithm Comparison
+
+plt.figure(figsize=(9, 4))
+
+plt.barh(
+
+    best_per_algo["algorithm"],
+
+    best_per_algo["mean_test_score"],
+
+    xerr=best_per_algo["std_test_score"],
+
+    color="tab:blue"
+
+)
+
+plt.xlim(0.7, 0.9)
+
+plt.xlabel("5-Fold CV Accuracy")
+
+plt.title(
+    "Best Configuration of Each Algorithm"
+)
+
+plt.tight_layout()
+
+plt.show()
+
+
+# ==========================================
+# STEP 10: EVALUATE BEST MODEL
+# ==========================================
+
+print("\n===== BEST MODEL EVALUATION =====")
+
+best = search.best_estimator_
+
+y_pred = best.predict(X_test)
+
+test_accuracy = accuracy_score(
+
+    y_test,
+
+    y_pred
+
+)
+
+print(
+
+    "Test Accuracy:",
+
+    round(test_accuracy, 4)
+
+)
+
+print("\nClassification Report:")
+
+print(
+
+    classification_report(
+
+        y_test,
+
+        y_pred,
+
+        target_names=["Died", "Survived"]
+
+    )
+
+)
+
+
+# ==========================================
+# STEP 11: CONFUSION MATRIX
+# ==========================================
+
+ConfusionMatrixDisplay.from_predictions(
+
+    y_test,
+
+    y_pred,
+
+    display_labels=["Died", "Survived"],
+
+    cmap="Blues"
+
+)
+
+plt.title("Titanic Survival Confusion Matrix")
+
+plt.tight_layout()
+
+plt.show()
+
+
+# ==========================================
+# STEP 12: DISPLAY SELECTED FEATURES
+# ==========================================
+
+print("\n===== SELECTED FEATURES =====")
+
+names = (
+
+    best.named_steps["preprocess"]
+
+    .get_feature_names_out()
+
+)
+
+selected = names[
+
+    best.named_steps["select"].get_support()
+
+]
+
+selected_features = [
+
+    s.split("__", 1)[1]
+
+    for s in selected
+
+]
+
+print(
+
+    "Total Selected Features:",
+
+    len(selected_features)
+
+)
+
+for i, feature in enumerate(
+
+    selected_features,
+
+    start=1
+
+):
+
+    print(f"{i}. {feature}")
+
+
+# ==========================================
+# STEP 13: SAVE TRAINED PIPELINE
+# ==========================================
+
+print("\n===== SAVING TRAINED PIPELINE =====")
+
+model_path = "titanic_best_pipeline.joblib"
+
+joblib.dump(
+
+    best,
+
+    model_path
+
+)
+
+print("Pipeline Saved Successfully!")
+
+print(
+
+    "Saved Model Path:",
+
+    os.path.abspath(model_path)
+
+)
+
+
+# ==========================================
+# STEP 14: PREDICT NEW PASSENGER
+# ==========================================
+
+print("\n===== NEW PASSENGER PREDICTION =====")
+
+new_passenger = pd.DataFrame([{
+
+    "Pclass": 1,
+
+    "Name": "Doe, Mrs. Jane",
+
+    "Sex": "female",
+
+    "Age": 30,
+
+    "SibSp": 1,
+
+    "Parch": 0,
+
+    "Ticket": "PC 17599",
+
+    "Fare": 80.0,
+
+    "Cabin": "C85",
+
+    "Embarked": "C"
+
+}])
+
+print("\nPassenger Information:")
+
+print(
+
+    new_passenger.to_string(index=False)
+
+)
+
+
+# Load Saved Pipeline
+
+loaded_model = joblib.load(model_path)
+
+prediction = loaded_model.predict(
+
+    new_passenger
+
+)[0]
+
+probability = loaded_model.predict_proba(
+
+    new_passenger
+
+)[0, 1]
+
+print(
+
+    "\nSurvival Probability:",
+
+    round(probability, 3)
+
+)
+
+print(
+
+    f"Survival Percentage: "
+
+    f"{probability * 100:.2f}%"
+
+)
+
+print(
+
+    "Prediction:",
+
+    "Survived" if prediction == 1 else "Died"
+
+)
+
+
+# ==========================================
+# FINAL RESULTS
+# ==========================================
+
+print("\n========== FINAL RESULTS ==========")
+
+print("Dataset: Titanic")
+
+print("Total Passengers:", len(df))
+
+print("Training Records:", len(X_train))
+
+print("Testing Records:", len(X_test))
+
+print("Algorithms Evaluated: 5")
+
+print(
+
+    "Pipeline Configurations:",
+
+    len(search.cv_results_["params"])
+
+)
+
+print("Cross-Validation Folds: 5")
+
+print(
+
+    "Best Model:",
+
+    type(best.named_steps["model"]).__name__
+
+)
+
+print(
+
+    f"Best CV Accuracy: "
+
+    f"{search.best_score_ * 100:.2f}%"
+
+)
+
+print(
+
+    f"Test Accuracy: "
+
+    f"{test_accuracy * 100:.2f}%"
+
+)
+
+print(
+
+    "Selected Features:",
+
+    len(selected_features)
+
+)
+
+print(
+
+    f"New Passenger Survival Probability: "
+
+    f"{probability * 100:.2f}%"
+
+)
+
+print("Saved Pipeline:", model_path)
+
+print("\n===================================")
+
+print("\nPractical 7 Completed Successfully!")
+
+
+===== Practical 8: P8.py =====
+
+#P8 : Hyperparameter Tuning using Bayesian Optimization and Evolutionary Algorithms
+
+print("Practical 8 Started...", flush=True)
+
+import os as _practical_os
+_practical_os.chdir(_practical_os.path.dirname(_practical_os.path.abspath(__file__)))
+
+import time
+import random
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import optuna
+import deap
+
+from deap import base, creator, tools, algorithms
+
+from sklearn.datasets import load_breast_cancer
+
+from sklearn.model_selection import (
+    train_test_split,
+    cross_val_score,
+    StratifiedKFold,
+    GridSearchCV,
+    RandomizedSearchCV
+)
+
+from sklearn.ensemble import GradientBoostingClassifier
+
+from scipy.stats import randint, uniform, loguniform
+
+print("Optuna Version:", optuna.__version__)
+
+print("DEAP Version:", deap.__version__)
+
+optuna.logging.set_verbosity(
+    optuna.logging.WARNING
+)
+
+random.seed(0)
+np.random.seed(0)
+
+
+# ==========================================
+# STEP 1: LOAD DATASET
+# ==========================================
+
+print("\n===== LOADING DATASET =====")
+
+data = load_breast_cancer()
+
+print("Dataset Loaded Successfully!")
+
+print("Dataset: Breast Cancer Wisconsin")
+
+print("Total Records:", len(data.data))
+
+print("Total Features:", len(data.feature_names))
+
+print("Target Classes:", data.target_names)
+
+
+# ==========================================
+# STEP 2: TRAIN AND TEST SPLIT
+# ==========================================
+
+X_train, X_test, y_train, y_test = (
+    train_test_split(
+
+        data.data,
+
+        data.target,
+
+        test_size=0.25,
+
+        stratify=data.target,
+
+        random_state=0
+
+    )
+)
+
+cv = StratifiedKFold(
+
+    n_splits=5,
+
+    shuffle=True,
+
+    random_state=0
+
+)
+
+print("\n===== DATASET INFORMATION =====")
+
+print("Training Data:", X_train.shape)
+
+print("Testing Data:", X_test.shape)
+
+print("Cross-Validation Folds: 5")
+
+
+# ==========================================
+# CROSS-VALIDATION SCORE FUNCTION
+# ==========================================
+
+def cv_score(params):
+
+    model = GradientBoostingClassifier(
+
+        random_state=0,
+
+        **params
+
+    )
+
+    return cross_val_score(
+
+        model,
+
+        X_train,
+
+        y_train,
+
+        cv=cv,
+
+        scoring="accuracy",
+
+        n_jobs=1
+
+    ).mean()
+
+
+# ==========================================
+# TEST SCORE FUNCTION
+# ==========================================
+
+def test_score(params):
+
+    model = GradientBoostingClassifier(
+
+        random_state=0,
+
+        **params
+
+    )
+
+    model.fit(X_train, y_train)
+
+    return model.score(X_test, y_test)
+
+
+summary = []
+
+
+# ==========================================
+# STEP 3: DEFAULT MODEL
+# ==========================================
+
+print("\n===== DEFAULT MODEL =====")
+
+print("Training Default Model...", flush=True)
+
+default_cv = cv_score({})
+
+default_test = test_score({})
+
+summary.append((
+
+    "Default parameters",
+
+    1,
+
+    default_cv,
+
+    default_test,
+
+    0.0
+
+))
+
+print(
+
+    f"Default CV Accuracy: {default_cv:.4f}"
+
+)
+
+print(
+
+    f"Default Test Accuracy: {default_test:.4f}"
+
+)
+
+
+# ==========================================
+# PART A: GRID SEARCH
+# ==========================================
+
+print("\n===== PART A: GRID SEARCH =====")
+
+print("Evaluating 27 Configurations...", flush=True)
+
+t = time.time()
+
+grid = GridSearchCV(
+
+    GradientBoostingClassifier(
+        random_state=0
+    ),
+
+    {
+
+        "n_estimators": [50, 150, 300],
+
+        "learning_rate": [0.01, 0.1, 0.3],
+
+        "max_depth": [2, 3, 5]
+
+    },
+
+    cv=cv,
+
+    scoring="accuracy",
+
+    n_jobs=1,
+
+    verbose=1
+
+)
+
+grid.fit(X_train, y_train)
+
+grid_time = time.time() - t
+
+grid_test = grid.score(X_test, y_test)
+
+summary.append((
+
+    "Grid search",
+
+    len(grid.cv_results_["params"]),
+
+    grid.best_score_,
+
+    grid_test,
+
+    grid_time
+
+))
+
+print("\nGrid Search Completed!")
+
+print("Best Parameters:", grid.best_params_)
+
+print(
+
+    "Best CV Accuracy:",
+
+    round(grid.best_score_, 4)
+
+)
+
+print(
+
+    "Test Accuracy:",
+
+    round(grid_test, 4)
+
+)
+
+print(
+
+    f"Execution Time: {grid_time:.2f} Seconds"
+
+)
+
+
+# ==========================================
+# RANDOM SEARCH
+# ==========================================
+
+print("\n===== RANDOM SEARCH =====")
+
+print("Evaluating 30 Configurations...", flush=True)
+
+t = time.time()
+
+rand = RandomizedSearchCV(
+
+    GradientBoostingClassifier(
+        random_state=0
+    ),
+
+    {
+
+        "n_estimators": randint(50, 400),
+
+        "learning_rate": loguniform(
+            0.005,
+            0.5
+        ),
+
+        "max_depth": randint(1, 6),
+
+        "subsample": uniform(0.5, 0.5),
+
+        "min_samples_leaf": randint(1, 20)
+
+    },
+
+    n_iter=30,
+
+    cv=cv,
+
+    scoring="accuracy",
+
+    n_jobs=1,
+
+    random_state=0,
+
+    verbose=1
+
+)
+
+rand.fit(X_train, y_train)
+
+rand_time = time.time() - t
+
+rand_test = rand.score(X_test, y_test)
+
+summary.append((
+
+    "Random search",
+
+    30,
+
+    rand.best_score_,
+
+    rand_test,
+
+    rand_time
+
+))
+
+print("\nRandom Search Completed!")
+
+print("\nBest Parameters:")
+
+for k, v in rand.best_params_.items():
+
+    print(k, ":", round(float(v), 4))
+
+print(
+
+    "Best CV Accuracy:",
+
+    round(rand.best_score_, 4)
+
+)
+
+print(
+
+    "Test Accuracy:",
+
+    round(rand_test, 4)
+
+)
+
+print(
+
+    f"Execution Time: {rand_time:.2f} Seconds"
+
+)
+
+print("\nPart A Completed Successfully!")
+
+
+# ==========================================
+# PART B: BAYESIAN OPTIMIZATION
+# ==========================================
+
+print("\n===== PART B: BAYESIAN OPTIMIZATION =====")
+
+print("Starting Optuna Optimization...", flush=True)
+
+
+# Define Objective Function
+
+def objective(trial):
+
+    params = {
+
+        "n_estimators": trial.suggest_int(
+
+            "n_estimators",
+
+            50,
+
+            400
+
+        ),
+
+        "learning_rate": trial.suggest_float(
+
+            "learning_rate",
+
+            0.005,
+
+            0.5,
+
+            log=True
+
+        ),
+
+        "max_depth": trial.suggest_int(
+
+            "max_depth",
+
+            1,
+
+            5
+
+        ),
+
+        "subsample": trial.suggest_float(
+
+            "subsample",
+
+            0.5,
+
+            1.0
+
+        ),
+
+        "min_samples_leaf": trial.suggest_int(
+
+            "min_samples_leaf",
+
+            1,
+
+            20
+
+        )
+
+    }
+
+    score = cv_score(params)
+
+    print(
+
+        f"Trial {trial.number + 1}/30 | "
+
+        f"CV Accuracy: {score:.4f}",
+
+        flush=True
+
+    )
+
+    return score
+
+
+# Create Optuna Study
+
+t = time.time()
+
+study = optuna.create_study(
+
+    direction="maximize",
+
+    sampler=optuna.samplers.TPESampler(
+        seed=0
+    )
+
+)
+
+study.optimize(
+
+    objective,
+
+    n_trials=30
+
+)
+
+optuna_time = time.time() - t
+
+optuna_test = test_score(study.best_params)
+
+summary.append((
+
+    "Bayesian optimisation (Optuna TPE)",
+
+    30,
+
+    study.best_value,
+
+    optuna_test,
+
+    optuna_time
+
+))
+
+print("\nOptuna Optimization Completed!")
+
+print(
+
+    "Optuna Best CV Accuracy:",
+
+    round(study.best_value, 4)
+
+)
+
+print("\nOptuna Best Parameters:")
+
+for k, v in study.best_params.items():
+
+    print(
+
+        k,
+
+        ":",
+
+        round(v, 4) if isinstance(v, float) else v
+
+    )
+
+print(
+
+    "Test Accuracy:",
+
+    round(optuna_test, 4)
+
+)
+
+print(
+
+    f"Execution Time: {optuna_time:.2f} Seconds"
+
+)
+
+
+# ==========================================
+# OPTUNA OPTIMIZATION HISTORY GRAPH
+# ==========================================
+
+trials = study.trials_dataframe()
+
+plt.figure(figsize=(8, 3.5))
+
+plt.plot(
+
+    trials["number"],
+
+    trials["value"],
+
+    "o",
+
+    alpha=0.5,
+
+    label="Trial"
+
+)
+
+plt.plot(
+
+    trials["number"],
+
+    trials["value"].cummax(),
+
+    "r-",
+
+    label="Best So Far"
+
+)
+
+plt.xlabel("Trial")
+
+plt.ylabel("CV Accuracy")
+
+plt.title("Optuna Optimization History")
+
+plt.legend()
+
+plt.grid(True)
+
+plt.tight_layout()
+
+plt.show()
+
+
+# ==========================================
+# HYPERPARAMETER IMPORTANCE
+# ==========================================
+
+print("\n===== HYPERPARAMETER IMPORTANCE =====")
+
+imp = optuna.importance.get_param_importances(
+
+    study
+
+)
+
+for k, v in imp.items():
+
+    print(
+
+        f"{k}: {v:.3f}"
+
+    )
+
+
+# Plot Hyperparameter Importance
+
+plt.figure(figsize=(8, 4))
+
+plt.barh(
+
+    list(imp.keys()),
+
+    list(imp.values()),
+
+    color="tab:blue"
+
+)
+
+plt.xlabel("Importance")
+
+plt.title("Hyperparameter Importance")
+
+plt.tight_layout()
+
+plt.show()
+
+print("\nPart B Completed Successfully!")
+
+
+# ==========================================
+# PART C: GENETIC ALGORITHM USING DEAP
+# ==========================================
+
+print("\n===== PART C: GENETIC ALGORITHM =====")
+
+
+# Decode Chromosome into Hyperparameters
+
+def decode(ind):
+
+    g = [
+
+        min(max(v, 0.0), 1.0)
+
+        for v in ind
+
+    ]
+
+    return {
+
+        "n_estimators": int(
+
+            50 + g[0] * 350
+
+        ),
+
+        "learning_rate": float(
+
+            10 ** (
+
+                np.log10(0.005) + g[1] * 2
+
+            )
+
+        ),
+
+        "max_depth": int(
+
+            1 + round(g[2] * 4)
+
+        ),
+
+        "subsample": 0.5 + g[3] * 0.5,
+
+        "min_samples_leaf": int(
+
+            1 + g[4] * 19
+
+        )
+
+    }
+
+
+random.seed(0)
+
+np.random.seed(0)
+
+
+# ==========================================
+# CREATE FITNESS AND INDIVIDUAL
+# ==========================================
+
+if not hasattr(creator, "FitnessMax"):
+
+    creator.create(
+
+        "FitnessMax",
+
+        base.Fitness,
+
+        weights=(1.0,)
+
+    )
+
+    creator.create(
+
+        "Individual",
+
+        list,
+
+        fitness=creator.FitnessMax
+
+    )
+
+
+# Create Genetic Algorithm Toolbox
+
+toolbox = base.Toolbox()
+
+
+# Register Gene
+
+toolbox.register(
+
+    "gene",
+
+    random.random
+
+)
+
+
+# Register Individual
+
+toolbox.register(
+
+    "individual",
+
+    tools.initRepeat,
+
+    creator.Individual,
+
+    toolbox.gene,
+
+    n=5
+
+)
+
+
+# Register Population
+
+toolbox.register(
+
+    "population",
+
+    tools.initRepeat,
+
+    list,
+
+    toolbox.individual
+
+)
+
+
+# Register Fitness Evaluation
+
+toolbox.register(
+
+    "evaluate",
+
+    lambda ind: (
+
+        cv_score(decode(ind)),
+
+    )
+
+)
+
+
+# Register Crossover
+
+toolbox.register(
+
+    "mate",
+
+    tools.cxBlend,
+
+    alpha=0.3
+
+)
+
+
+# Register Mutation
+
+toolbox.register(
+
+    "mutate",
+
+    tools.mutGaussian,
+
+    mu=0,
+
+    sigma=0.15,
+
+    indpb=0.3
+
+)
+
+
+# Register Tournament Selection
+
+toolbox.register(
+
+    "select",
+
+    tools.selTournament,
+
+    tournsize=3
+
+)
+
+
+# ==========================================
+# RUN GENETIC ALGORITHM
+# ==========================================
+
+print("\nStarting Genetic Algorithm...", flush=True)
+
+print("Population Size: 8")
+
+print("Genes Per Individual: 5")
+
+print("Generations: 4")
+
+print("Crossover Probability: 0.6")
+
+print("Mutation Probability: 0.3")
+
+t = time.time()
+
+pop = toolbox.population(n=8)
+
+hof = tools.HallOfFame(1)
+
+stats = tools.Statistics(
+
+    lambda ind: ind.fitness.values[0]
+
+)
+
+stats.register("avg", np.mean)
+
+stats.register("max", np.max)
+
+
+# Evolve Population
+
+pop, log = algorithms.eaSimple(
+
+    pop,
+
+    toolbox,
+
+    cxpb=0.6,
+
+    mutpb=0.3,
+
+    ngen=4,
+
+    stats=stats,
+
+    halloffame=hof,
+
+    verbose=True
+
+)
+
+ga_time = time.time() - t
+
+evals = sum(
+
+    rec["nevals"]
+
+    for rec in log
+
+)
+
+ga_params = decode(hof[0])
+
+ga_best = hof[0].fitness.values[0]
+
+ga_test = test_score(ga_params)
+
+summary.append((
+
+    "Genetic algorithm (DEAP)",
+
+    evals,
+
+    ga_best,
+
+    ga_test,
+
+    ga_time
+
+))
+
+print("\nGenetic Algorithm Completed!")
+
+print(
+
+    "Total Evaluations:",
+
+    evals
+
+)
+
+print(
+
+    "GA Best CV Accuracy:",
+
+    round(ga_best, 4)
+
+)
+
+print("\nGA Best Parameters:")
+
+for k, v in ga_params.items():
+
+    print(
+
+        k,
+
+        ":",
+
+        round(v, 4) if isinstance(v, float) else v
+
+    )
+
+print(
+
+    "GA Test Accuracy:",
+
+    round(ga_test, 4)
+
+)
+
+print(
+
+    f"Execution Time: {ga_time:.2f} Seconds"
+
+)
+
+
+# ==========================================
+# GENETIC ALGORITHM PROGRESS GRAPH
+# ==========================================
+
+plt.figure(figsize=(7, 3.5))
+
+plt.plot(
+
+    log.select("gen"),
+
+    log.select("max"),
+
+    "o-",
+
+    label="Best Accuracy"
+
+)
+
+plt.plot(
+
+    log.select("gen"),
+
+    log.select("avg"),
+
+    "s--",
+
+    label="Average Accuracy"
+
+)
+
+plt.xlabel("Generation")
+
+plt.ylabel("CV Accuracy")
+
+plt.title("Genetic Algorithm Progress")
+
+plt.legend()
+
+plt.grid(True)
+
+plt.tight_layout()
+
+plt.show()
+
+print("\nPart C Completed Successfully!")
+
+
+# ==========================================
+# FINAL COMPARISON
+# ==========================================
+
+print("\n===== ALL METHODS COMPARISON =====")
+
+cmp = pd.DataFrame(
+
+    summary,
+
+    columns=[
+
+        "Method",
+
+        "Models evaluated",
+
+        "Best CV accuracy",
+
+        "Test accuracy",
+
+        "Time (s)"
+
+    ]
+
+)
+
+print(
+
+    cmp.round(4).to_string(index=False)
+
+)
+
+
+# ==========================================
+# ACCURACY COMPARISON GRAPH
+# ==========================================
+
+labels = [
+
+    "Default",
+
+    "Grid Search",
+
+    "Random Search",
+
+    "Optuna",
+
+    "Genetic Algorithm"
+
+]
+
+x = np.arange(len(labels))
+
+width = 0.35
+
+plt.figure(figsize=(10, 5))
+
+plt.bar(
+
+    x - width / 2,
+
+    cmp["Best CV accuracy"],
+
+    width,
+
+    label="CV Accuracy"
+
+)
+
+plt.bar(
+
+    x + width / 2,
+
+    cmp["Test accuracy"],
+
+    width,
+
+    label="Test Accuracy"
+
+)
+
+plt.xticks(
+
+    x,
+
+    labels,
+
+    rotation=15
+
+)
+
+plt.ylim(0.90, 1.0)
+
+plt.ylabel("Accuracy")
+
+plt.title("Hyperparameter Optimization Comparison")
+
+plt.legend()
+
+plt.tight_layout()
+
+plt.show()
+
+
+# ==========================================
+# IDENTIFY BEST METHODS
+# ==========================================
+
+best_cv_method = cmp.loc[
+
+    cmp["Best CV accuracy"].idxmax()
+
+]
+
+best_test_method = cmp.loc[
+
+    cmp["Test accuracy"].idxmax()
+
+]
+
+
+# ==========================================
+# FINAL RESULTS
+# ==========================================
+
+print("\n========== FINAL RESULTS ==========")
+
+print("Dataset: Breast Cancer Wisconsin")
+
+print("Classifier: Gradient Boosting")
+
+print("Total Records:", len(data.data))
+
+print("Total Features:", len(data.feature_names))
+
+print("Optimization Methods: 4")
+
+print("Cross-Validation Folds: 5")
+
+print(
+
+    "\nBest Cross-Validation Method:",
+
+    best_cv_method["Method"]
+
+)
+
+print(
+
+    f"Best CV Accuracy: "
+
+    f"{best_cv_method['Best CV accuracy'] * 100:.2f}%"
+
+)
+
+print(
+
+    "\nBest Test Accuracy Method:",
+
+    best_test_method["Method"]
+
+)
+
+print(
+
+    f"Best Test Accuracy: "
+
+    f"{best_test_method['Test accuracy'] * 100:.2f}%"
+
+)
+
+print("\n===================================")
+
+print("\nPractical 8 Completed Successfully!")
+
+
+===== Practical 9: P9a.py =====
+
+#P9 : Deploying an ML Model using Containerization and Cloud Services
+
+print("Practical 9 Started...", flush=True)
+
+import os as _practical_os
+_practical_os.chdir(_practical_os.path.dirname(_practical_os.path.abspath(__file__)))
+
+import os
+import sys
+import time
+import json
+import subprocess
+import textwrap
+import webbrowser
+
+import joblib
+import requests
+import sklearn
+import numpy as np
+
+from sklearn.datasets import load_iris
+
+from sklearn.model_selection import train_test_split
+
+from sklearn.pipeline import Pipeline
+
+from sklearn.preprocessing import StandardScaler
+
+from sklearn.ensemble import RandomForestClassifier
+
+from sklearn.metrics import accuracy_score
+
+print("Scikit-learn Version:", sklearn.__version__)
+
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
+
+
+# ==========================================
+# STEP 1: LOAD IRIS DATASET
+# ==========================================
+
+print("\n===== LOADING IRIS DATASET =====")
+
+iris = load_iris()
+
+print("Dataset Loaded Successfully!")
+
+print("Total Records:", len(iris.data))
+
+print("Total Features:", len(iris.feature_names))
+
+print("Target Classes:", iris.target_names)
+
+print("\nFeature Names:")
+
+for feature in iris.feature_names:
+
+    print(feature)
+
+
+# ==========================================
+# STEP 2: TRAIN AND TEST SPLIT
+# ==========================================
+
+X_train, X_test, y_train, y_test = (
+    train_test_split(
+
+        iris.data,
+
+        iris.target,
+
+        test_size=0.2,
+
+        stratify=iris.target,
+
+        random_state=1
+
+    )
+)
+
+print("\n===== DATASET INFORMATION =====")
+
+print("Training Data:", X_train.shape)
+
+print("Testing Data:", X_test.shape)
+
+
+# ==========================================
+# STEP 3: TRAIN RANDOM FOREST MODEL
+# ==========================================
+
+print("\n===== TRAINING RANDOM FOREST =====")
+
+model = Pipeline([
+
+    (
+        "scale",
+        StandardScaler()
+    ),
+
+    (
+        "clf",
+
+        RandomForestClassifier(
+
+            n_estimators=200,
+
+            random_state=1
+
+        )
+    )
+
+])
+
+model.fit(X_train, y_train)
+
+y_pred = model.predict(X_test)
+
+accuracy = accuracy_score(
+
+    y_test,
+
+    y_pred
+
+)
+
+print("Model Training Completed!")
+
+print(
+
+    f"Test Accuracy: {accuracy:.4f}"
+
+)
+
+print(
+
+    f"Test Accuracy Percentage: "
+
+    f"{accuracy * 100:.2f}%"
+
+)
+
+
+# ==========================================
+# STEP 4: SAVE TRAINED MODEL
+# ==========================================
+
+print("\n===== SAVING TRAINED MODEL =====")
+
+os.makedirs(
+
+    "iris_app",
+
+    exist_ok=True
+
+)
+
+joblib.dump(
+
+    {
+
+        "model": model,
+
+        "classes": list(iris.target_names),
+
+        "version": "1.0.0"
+
+    },
+
+    "iris_app/model.joblib"
+
+)
+
+print("Model Saved Successfully!")
+
+print(
+
+    "Model File Size:",
+
+    os.path.getsize(
+        "iris_app/model.joblib"
+    ),
+
+    "bytes"
+
+)
+
+
+# ==========================================
+# STEP 5: CREATE FASTAPI APPLICATION
+# ==========================================
+
+print("\n===== CREATING FASTAPI APPLICATION =====")
+
+app_code = '''
+
+from contextlib import asynccontextmanager
+from typing import List
+
+import joblib
+import numpy as np
+
+from fastapi import FastAPI, HTTPException
+
+from pydantic import BaseModel, Field
+
+
+bundle = {}
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+
+    bundle.update(
+        joblib.load("model.joblib")
+    )
+
+    yield
+
+
+app = FastAPI(
+
+    title="Iris Species Classifier",
+
+    version="1.0.0",
+
+    lifespan=lifespan
+
+)
+
+
+class Flower(BaseModel):
+
+    sepal_length: float = Field(
+        ..., gt=0, examples=[5.1]
+    )
+
+    sepal_width: float = Field(
+        ..., gt=0, examples=[3.5]
+    )
+
+    petal_length: float = Field(
+        ..., gt=0, examples=[1.4]
+    )
+
+    petal_width: float = Field(
+        ..., gt=0, examples=[0.2]
+    )
+
+
+class Batch(BaseModel):
+
+    flowers: List[Flower]
+
+
+@app.get("/health")
+def health():
+
+    return {
+
+        "status": "ok",
+
+        "model_version": bundle.get("version")
+
+    }
+
+
+def _predict(flowers):
+
+    X = np.array([
+
+        [
+
+            f.sepal_length,
+
+            f.sepal_width,
+
+            f.petal_length,
+
+            f.petal_width
+
+        ]
+
+        for f in flowers
+
+    ])
+
+    proba = bundle["model"].predict_proba(X)
+
+    return [
+
+        {
+
+            "species": bundle["classes"][
+                int(p.argmax())
+            ],
+
+            "confidence": round(
+                float(p.max()), 3
+            )
+
+        }
+
+        for p in proba
+
+    ]
+
+
+@app.post("/predict")
+def predict(flower: Flower):
+
+    return _predict([flower])[0]
+
+
+@app.post("/predict_batch")
+def predict_batch(batch: Batch):
+
+    if not batch.flowers:
+
+        raise HTTPException(
+
+            status_code=400,
+
+            detail="empty batch"
+
+        )
+
+    return {
+
+        "predictions": _predict(batch.flowers)
+
+    }
+
+'''
+
+with open(
+
+    "iris_app/main.py",
+
+    "w",
+
+    encoding="utf-8"
+
+) as f:
+
+    f.write(
+
+        textwrap.dedent(app_code).lstrip()
+
+    )
+
+print("FastAPI Application Created Successfully!")
+
+print("\nAvailable API Endpoints:")
+
+print("GET  /health")
+
+print("POST /predict")
+
+print("POST /predict_batch")
+
+print("GET  /docs")
+
+
+# ==========================================
+# STEP 6: CREATE REQUIREMENTS FILE
+# ==========================================
+
+print("\n===== CREATING REQUIREMENTS FILE =====")
+
+requirements = f"""fastapi>=0.110
+uvicorn[standard]>=0.29
+scikit-learn=={sklearn.__version__}
+joblib>=1.3
+numpy>=1.26
+"""
+
+with open(
+
+    "iris_app/requirements.txt",
+
+    "w"
+
+) as f:
+
+    f.write(requirements)
+
+print("requirements.txt Created!")
+
+print(requirements)
+
+
+# ==========================================
+# STEP 7: CREATE DOCKERFILE
+# ==========================================
+
+print("\n===== CREATING DOCKERFILE =====")
+
+dockerfile = """# Dockerfile
+
+FROM python:3.13-slim
+
+WORKDIR /app
+
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+
+COPY requirements.txt .
+
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY main.py model.joblib ./
+
+ENV PORT=8080
+
+EXPOSE 8080
+
+CMD ["sh", "-c", "uvicorn main:app --host 0.0.0.0 --port ${PORT}"]
+"""
+
+with open(
+
+    "iris_app/Dockerfile",
+
+    "w"
+
+) as f:
+
+    f.write(dockerfile)
+
+print("Dockerfile Created Successfully!")
+
+print(dockerfile)
+
+
+# Create Docker Ignore File
+
+dockerignore = (
+    "__pycache__/\n"
+    "*.ipynb\n"
+    ".ipynb_checkpoints/\n"
+    "*.log\n"
+)
+
+with open(
+
+    "iris_app/.dockerignore",
+
+    "w"
+
+) as f:
+
+    f.write(dockerignore)
+
+print(".dockerignore Created!")
+
+
+# ==========================================
+# DISPLAY GENERATED FILES
+# ==========================================
+
+print("\n===== GENERATED PROJECT FILES =====")
+
+for filename in sorted(
+
+    os.listdir("iris_app")
+
+):
+
+    print(filename)
+
+
+# ==========================================
+# STEP 8: START LOCAL API SERVER
+# ==========================================
+
+print("\n===== STARTING LOCAL API SERVER =====")
+
+BASE = "http://127.0.0.1:8000"
+
+server = subprocess.Popen(
+
+    [
+
+        sys.executable,
+
+        "-m",
+
+        "uvicorn",
+
+        "main:app",
+
+        "--host",
+
+        "127.0.0.1",
+
+        "--port",
+
+        "8000"
+
+    ],
+
+    cwd="iris_app"
+
+)
+
+try:
+
+    ready = False
+
+    for _ in range(60):
+
+        if server.poll() is not None:
+
+            raise RuntimeError(
+                "Uvicorn server failed to start."
+            )
+
+        try:
+
+            response = requests.get(
+
+                f"{BASE}/health",
+
+                timeout=1
+
+            )
+
+            if response.ok:
+
+                ready = True
+
+                break
+
+        except requests.RequestException:
+
+            pass
+
+        time.sleep(0.5)
+
+    if not ready:
+
+        raise RuntimeError(
+            "API server did not become ready."
+        )
+
+    print("\nAPI Server Started Successfully!")
+
+
+    # ======================================
+    # STEP 9: HEALTH CHECK
+    # ======================================
+
+    print("\n===== API HEALTH CHECK =====")
+
+    health = requests.get(
+
+        f"{BASE}/health",
+
+        timeout=10
+
+    )
+
+    health.raise_for_status()
+
+    print("GET /health ->")
+
+    print(
+
+        json.dumps(
+
+            health.json(),
+
+            indent=4
+
+        )
+
+    )
+
+
+    # ======================================
+    # STEP 10: SINGLE PREDICTION
+    # ======================================
+
+    print("\n===== SINGLE FLOWER PREDICTION =====")
+
+    sample = {
+
+        "sepal_length": 6.7,
+
+        "sepal_width": 3.0,
+
+        "petal_length": 5.2,
+
+        "petal_width": 2.3
+
+    }
+
+    print("Input Data:")
+
+    print(json.dumps(sample, indent=4))
+
+    response = requests.post(
+
+        f"{BASE}/predict",
+
+        json=sample,
+
+        timeout=10
+
+    )
+
+    response.raise_for_status()
+
+    print("\nPOST /predict ->")
+
+    print(
+
+        json.dumps(
+
+            response.json(),
+
+            indent=4
+
+        )
+
+    )
+
+
+    # ======================================
+    # STEP 11: BATCH PREDICTION
+    # ======================================
+
+    print("\n===== BATCH PREDICTION =====")
+
+    batch = {
+
+        "flowers": [
+
+            {
+
+                "sepal_length": 5.1,
+
+                "sepal_width": 3.5,
+
+                "petal_length": 1.4,
+
+                "petal_width": 0.2
+
+            },
+
+            {
+
+                "sepal_length": 5.9,
+
+                "sepal_width": 2.8,
+
+                "petal_length": 4.4,
+
+                "petal_width": 1.3
+
+            },
+
+            {
+
+                "sepal_length": 7.7,
+
+                "sepal_width": 2.6,
+
+                "petal_length": 6.9,
+
+                "petal_width": 2.3
+
+            }
+
+        ]
+
+    }
+
+    batch_response = requests.post(
+
+        f"{BASE}/predict_batch",
+
+        json=batch,
+
+        timeout=10
+
+    )
+
+    batch_response.raise_for_status()
+
+    print("POST /predict_batch ->")
+
+    for i, p in enumerate(
+
+        batch_response.json()["predictions"],
+
+        start=1
+
+    ):
+
+        print(f"Flower {i}:", p)
+
+
+    # ======================================
+    # STEP 12: INVALID INPUT TEST
+    # ======================================
+
+    print("\n===== INVALID INPUT TEST =====")
+
+    bad = requests.post(
+
+        f"{BASE}/predict",
+
+        json={
+
+            "sepal_length": -1,
+
+            "sepal_width": 3
+
+        },
+
+        timeout=10
+
+    )
+
+    print("HTTP Status Code:", bad.status_code)
+
+    print(
+
+        "Error Message:",
+
+        bad.json()["detail"][0]["msg"]
+
+    )
+
+
+    # ======================================
+    # STEP 13: API LATENCY TEST
+    # ======================================
+
+    print("\n===== API PERFORMANCE TEST =====")
+
+    print(
+
+        "Sending 200 Prediction Requests...",
+
+        flush=True
+
+    )
+
+    t = time.time()
+
+    for i in range(200):
+
+        result = requests.post(
+
+            f"{BASE}/predict",
+
+            json=sample,
+
+            timeout=10
+
+        )
+
+        result.raise_for_status()
+
+        if (i + 1) % 50 == 0:
+
+            print(
+
+                f"Completed {i + 1}/200 Requests"
+
+            )
+
+    latency = (
+
+        (time.time() - t) / 200 * 1000
+
+    )
+
+    print(
+
+        f"Average API Latency: {latency:.2f} ms"
+
+    )
+
+
+    # ======================================
+    # FINAL LOCAL RESULTS
+    # ======================================
+
+    print("\n========== FINAL RESULTS ==========")
+
+    print("Dataset: Iris")
+
+    print("Model: Random Forest")
+
+    print("Total Records:", len(iris.data))
+
+    print(
+
+        f"Test Accuracy: {accuracy * 100:.2f}%"
+
+    )
+
+    print("Model Version: 1.0.0")
+
+    print("API Health Status: OK")
+
+    print("Single Prediction: Successful")
+
+    print("Batch Prediction: Successful")
+
+    print("Invalid Input HTTP Code:", bad.status_code)
+
+    print(
+
+        f"Average Latency: {latency:.2f} ms"
+
+    )
+
+    print("Dockerfile: Created")
+
+    print("Requirements File: Created")
+
+    print("Cloud Deployment: Pending")
+
+    print("\nSwagger UI:", f"{BASE}/docs")
+
+    print("\nOpening Swagger UI in Browser...")
+
+    webbrowser.open(f"{BASE}/docs")
+
+    print("\nLocal API Testing Completed!")
+
+    input(
+
+        "\nTake screenshots and press ENTER "
+
+        "to stop the server..."
+
+    )
+
+finally:
+
+    server.terminate()
+
+    try:
+
+        server.wait(timeout=10)
+
+    except subprocess.TimeoutExpired:
+
+        server.kill()
+
+        server.wait()
+
+    print("\nLocal Server Stopped Successfully!")
+
+print("\nPractical 9 Local Python Steps Completed!")
+
+print("Docker and Cloud Deployment Steps Remaining.")
+
+
+===== Practical 10A: P10.py =====
+
+#P10 A : Generative Models for Text (Char-LSTM and GPT-2)
+#yeh cmd cmd mei run krna hai # hata denaa
+
+print("Practical 10a Started...", flush=True)
+
+import os as _practical_os
+_practical_os.chdir(_practical_os.path.dirname(_practical_os.path.abspath(__file__)))
+
+import os
+import time
+import gc
+import urllib.request
+import numpy as np
+import matplotlib.pyplot as plt
+import tensorflow as tf
+
+from tensorflow import keras
+from tensorflow.keras import layers
+
+tf.random.set_seed(0)
+np.random.seed(0)
+
+print("TensorFlow Version:", tf.__version__)
+
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
+
+
+# ==========================================
+# STEP 1: LOAD SHAKESPEARE DATASET
+# ==========================================
+
+print("\n===== LOADING DATASET =====")
+
+path = "tinyshakespeare.txt"
+
+url = (
+    "https://raw.githubusercontent.com/"
+    "karpathy/char-rnn/master/data/"
+    "tinyshakespeare/input.txt"
+)
+
+if not os.path.exists(path):
+
+    print("Downloading Dataset...", flush=True)
+
+    urllib.request.urlretrieve(url, path)
+
+else:
+
+    print("Loading Local Dataset...")
+
+with open(path, encoding="utf-8") as f:
+
+    text = f.read()
+
+print("Dataset Loaded Successfully!")
+
+print("Corpus Length:", len(text), "characters")
+
+print("\n===== SAMPLE TEXT =====")
+
+print(text[:300])
+
+
+# ==========================================
+# PART A: CHARACTER-LEVEL LSTM
+# ==========================================
+
+print("\n===== PART A: CHARACTER-LEVEL LSTM =====")
+
+
+# Create Character Vocabulary
+
+vocab = sorted(set(text))
+
+char2idx = {
+
+    c: i
+
+    for i, c in enumerate(vocab)
+
+}
+
+idx2char = np.array(vocab)
+
+print("Unique Characters:", len(vocab))
+
+print("\nCharacter Vocabulary:")
+
+print(vocab)
+
+
+# Convert Characters into Integer Values
+
+encoded = np.array(
+
+    [char2idx[c] for c in text],
+
+    dtype=np.int32
+
+)
+
+print("\nEncoded Text Sample:")
+
+print(encoded[:50])
+
+
+# ==========================================
+# STEP 2: PREPARE TRAINING DATA
+# ==========================================
+
+SEQ_LEN = 100
+
+BATCH = 64
+
+CORPUS = encoded[:600000]
+
+print("\n===== TRAINING CONFIGURATION =====")
+
+print("Training Characters:", len(CORPUS))
+
+print("Sequence Length:", SEQ_LEN)
+
+print("Batch Size:", BATCH)
+
+
+# Create Input and Target Sequences
+
+ds = tf.data.Dataset.from_tensor_slices(
+
+    CORPUS
+
+).batch(
+
+    SEQ_LEN + 1,
+
+    drop_remainder=True
+
+)
+
+ds = ds.map(
+
+    lambda chunk: (
+
+        chunk[:-1],
+
+        chunk[1:]
+
+    )
+
+)
+
+ds = ds.shuffle(
+
+    10000,
+
+    seed=0
+
+).batch(
+
+    BATCH,
+
+    drop_remainder=True
+
+).prefetch(
+
+    tf.data.AUTOTUNE
+
+)
+
+
+# Display Sample Input and Target
+
+print("\n===== INPUT AND TARGET SAMPLE =====")
+
+for x, y in ds.take(1):
+
+    print(
+
+        "Input:",
+
+        repr(
+
+            "".join(
+
+                idx2char[x[0][:40].numpy()]
+
+            )
+
+        )
+
+    )
+
+    print(
+
+        "Target:",
+
+        repr(
+
+            "".join(
+
+                idx2char[y[0][:40].numpy()]
+
+            )
+
+        )
+
+    )
+
+
+# ==========================================
+# STEP 3: BUILD LSTM MODEL
+# ==========================================
+
+print("\n===== BUILDING CHAR-LSTM MODEL =====")
+
+model = keras.Sequential([
+
+    keras.Input(shape=(None,)),
+
+    layers.Embedding(
+
+        len(vocab),
+
+        64
+
+    ),
+
+    layers.LSTM(
+
+        384,
+
+        return_sequences=True
+
+    ),
+
+    layers.Dense(
+
+        len(vocab)
+
+    )
+
+], name="char_lstm_shakespeare")
+
+model.compile(
+
+    optimizer=keras.optimizers.Adam(2e-3),
+
+    loss=keras.losses.SparseCategoricalCrossentropy(
+
+        from_logits=True
+
+    )
+
+)
+
+model.summary()
+
+print("\nModel Parameters:", model.count_params())
+
+
+# ==========================================
+# STEP 4: TEXT GENERATION FUNCTION
+# ==========================================
+
+def generate(seed, length=400, temperature=0.8):
+
+    ids = [
+
+        char2idx[c]
+
+        for c in seed
+
+    ]
+
+    out = list(seed)
+
+    for _ in range(length):
+
+        logits = model(
+
+            np.array([ids[-SEQ_LEN:]]),
+
+            training=False
+
+        )[0, -1].numpy() / temperature
+
+        nxt = tf.random.categorical(
+
+            logits[None, :],
+
+            1
+
+        )[0, 0].numpy()
+
+        ids.append(int(nxt))
+
+        out.append(idx2char[nxt])
+
+    return "".join(out)
+
+
+# ==========================================
+# STEP 5: TRAIN LSTM MODEL
+# ==========================================
+
+print("\n===== TRAINING CHAR-LSTM MODEL =====")
+
+EPOCHS = 8
+
+loss_history = []
+
+training_start = time.time()
+
+for epoch in range(1, EPOCHS + 1):
+
+    t = time.time()
+
+    print(
+
+        f"\nStarting Epoch {epoch}/{EPOCHS}...",
+
+        flush=True
+
+    )
+
+    h = model.fit(
+
+        ds,
+
+        epochs=1,
+
+        verbose=2
+
+    )
+
+    loss = h.history["loss"][0]
+
+    loss_history.append(loss)
+
+    print(
+
+        f"Epoch {epoch}/{EPOCHS} - "
+
+        f"Loss: {loss:.4f} "
+
+        f"({time.time() - t:.0f}s)"
+
+    )
+
+    if epoch in (1, EPOCHS):
+
+        print("\nGenerated Sample:")
+
+        print(
+
+            generate(
+
+                "ROMEO:",
+
+                200,
+
+                0.8
+
+            )
+
+        )
+
+training_time = time.time() - training_start
+
+print("\nLSTM Training Completed!")
+
+print(
+
+    f"Total Training Time: {training_time:.2f} Seconds"
+
+)
+
+
+# ==========================================
+# STEP 6: TRAINING LOSS GRAPH
+# ==========================================
+
+plt.figure(figsize=(8, 4))
+
+plt.plot(
+
+    range(1, EPOCHS + 1),
+
+    loss_history,
+
+    marker="o",
+
+    label="Training Loss"
+
+)
+
+plt.xlabel("Epoch")
+
+plt.ylabel("Loss")
+
+plt.title("Character-Level LSTM Training Loss")
+
+plt.legend()
+
+plt.grid(True)
+
+plt.tight_layout()
+
+plt.show()
+
+
+# ==========================================
+# STEP 7: TEMPERATURE-BASED GENERATION
+# ==========================================
+
+print("\n===== TEMPERATURE-BASED GENERATION =====")
+
+for temp in [0.3, 0.8, 1.2]:
+
+    print(f"\n===== Temperature {temp} =====")
+
+    generated_text = generate(
+
+        "JULIET:\n",
+
+        350,
+
+        temp
+
+    )
+
+    print(generated_text)
+
+
+# ==========================================
+# STEP 8: SAVE CHAR-LSTM MODEL
+# ==========================================
+
+model.save(
+
+    "char_lstm_shakespeare.keras"
+
+)
+
+print("\nChar-LSTM Model Saved Successfully!")
+
+print("File: char_lstm_shakespeare.keras")
+
+lstm_parameters = model.count_params()
+
+initial_loss = loss_history[0]
+
+final_loss = loss_history[-1]
+
+perplexity = np.exp(final_loss)
+
+print("\n===== PART A RESULTS =====")
+
+print("Vocabulary Size:", len(vocab))
+
+print("Model Parameters:", lstm_parameters)
+
+print("Training Epochs:", EPOCHS)
+
+print(f"Initial Loss: {initial_loss:.4f}")
+
+print(f"Final Loss: {final_loss:.4f}")
+
+print(f"Training Perplexity: {perplexity:.4f}")
+
+print("\nPart A Completed Successfully!")
+
+
+# Release TensorFlow Model Memory
+
+del model
+del ds
+
+keras.backend.clear_session()
+
+gc.collect()
+
+
+# ==========================================
+# PART B: GPT-2 TEXT GENERATION
+# ==========================================
+
+print("\n===== PART B: GPT-2 TEXT GENERATION =====")
+
+import torch
+
+from transformers import (
+    AutoTokenizer,
+    AutoModelForCausalLM,
+    DataCollatorForLanguageModeling,
+    Trainer,
+    TrainingArguments,
+    set_seed
+)
+
+from datasets import Dataset
+
+print("PyTorch Version:", torch.__version__)
+
+set_seed(42)
+
+device = torch.device(
+
+    "cuda" if torch.cuda.is_available() else "cpu"
+
+)
+
+print("Device:", device)
+
+if device.type == "cpu":
+
+    print(
+
+        "WARNING: GPT-2 fine-tuning on CPU "
+
+        "may take a long time."
+
+    )
+
+
+# ==========================================
+# STEP 9: LOAD GPT-2 MODEL
+# ==========================================
+
+print("\nLoading GPT-2 Tokenizer...", flush=True)
+
+tok = AutoTokenizer.from_pretrained(
+
+    "gpt2"
+
+)
+
+tok.pad_token = tok.eos_token
+
+print("Tokenizer Loaded Successfully!")
+
+print("\nLoading GPT-2 Model...", flush=True)
+
+gpt2 = AutoModelForCausalLM.from_pretrained(
+
+    "gpt2"
+
+)
+
+gpt2.config.pad_token_id = tok.pad_token_id
+
+gpt2.to(device)
+
+gpt2.eval()
+
+print("GPT-2 Model Loaded Successfully!")
+
+gpt2_parameters = sum(
+
+    p.numel()
+
+    for p in gpt2.parameters()
+
+)
+
+print("GPT-2 Parameters:", gpt2_parameters)
+
+print("GPT-2 Vocabulary Size:", len(tok))
+
+
+# ==========================================
+# STEP 10: GENERATE TEXT USING GPT-2
+# ==========================================
+
+prompt = (
+
+    "The future of artificial intelligence "
+
+    "in education"
+
+)
+
+print("\n===== GPT-2 TEXT GENERATION =====")
+
+print("Input Prompt:", prompt)
+
+inputs = tok(
+
+    prompt,
+
+    return_tensors="pt"
+
+).to(device)
+
+with torch.no_grad():
+
+    outputs = gpt2.generate(
+
+        **inputs,
+
+        max_new_tokens=60,
+
+        num_return_sequences=2,
+
+        do_sample=True,
+
+        top_p=0.95,
+
+        pad_token_id=tok.eos_token_id
+
+    )
+
+for i, output in enumerate(outputs, start=1):
+
+    print(f"\n===== GENERATED TEXT {i} =====")
+
+    print(
+
+        tok.decode(
+
+            output,
+
+            skip_special_tokens=True
+
+        )
+
+    )
+
+print("\nGPT-2 Text Generation Completed!")
+
+
+# ==========================================
+# STEP 11: PREPARE FINE-TUNING DATASET
+# ==========================================
+
+print("\n===== PREPARING GPT-2 DATASET =====")
+
+blocks = [
+
+    text[i:i + 2000]
+
+    for i in range(0, 400000, 2000)
+
+]
+
+ds_hf = Dataset.from_dict({
+
+    "text": blocks
+
+})
+
+ds_hf = ds_hf.map(
+
+    lambda b: tok(
+
+        b["text"],
+
+        truncation=True,
+
+        max_length=256
+
+    ),
+
+    batched=True,
+
+    remove_columns=["text"]
+
+)
+
+print("Training Characters: 400000")
+
+print("Training Blocks:", len(blocks))
+
+print("Maximum Token Length: 256")
+
+print("Fine-Tuning Dataset Ready!")
+
+
+# ==========================================
+# STEP 12: GPT-2 FINE-TUNING
+# ==========================================
+
+print("\n===== GPT-2 FINE-TUNING =====")
+
+print("Training Epochs: 1")
+
+print("Learning Rate: 0.00005")
+
+print("Batch Size: 8")
+
+args = TrainingArguments(
+
+    output_dir="gpt2-shakespeare",
+
+    num_train_epochs=1,
+
+    per_device_train_batch_size=8,
+
+    learning_rate=5e-5,
+
+    logging_steps=20,
+
+    save_strategy="no",
+
+    report_to="none",
+
+    disable_tqdm=True,
+
+    dataloader_num_workers=0,
+
+    dataloader_pin_memory=(device.type == "cuda"),
+
+    fp16=False,
+
+    bf16=False
+
+)
+
+data_collator = DataCollatorForLanguageModeling(
+
+    tokenizer=tok,
+
+    mlm=False
+
+)
+
+trainer = Trainer(
+
+    model=gpt2,
+
+    args=args,
+
+    train_dataset=ds_hf,
+
+    data_collator=data_collator
+
+)
+
+print(
+
+    "\nStarting GPT-2 Fine-Tuning...",
+
+    flush=True
+
+)
+
+t = time.time()
+
+train_result = trainer.train()
+
+gpt2_time = time.time() - t
+
+print("\nGPT-2 Fine-Tuning Completed!")
+
+print(
+
+    f"Training Loss: "
+
+    f"{train_result.training_loss:.4f}"
+
+)
+
+print(
+
+    f"Training Time: {gpt2_time:.2f} Seconds"
+
+)
+
+
+# ==========================================
+# STEP 13: GENERATE FINE-TUNED TEXT
+# ==========================================
+
+print("\n===== FINE-TUNED GPT-2 GENERATION =====")
+
+gpt2.eval()
+
+device = next(gpt2.parameters()).device
+
+prompt = "ROMEO:"
+
+inputs = tok(
+
+    prompt,
+
+    return_tensors="pt"
+
+).to(device)
+
+with torch.no_grad():
+
+    output = gpt2.generate(
+
+        **inputs,
+
+        max_new_tokens=120,
+
+        do_sample=True,
+
+        temperature=0.8,
+
+        top_p=0.95,
+
+        pad_token_id=tok.eos_token_id
+
+    )
+
+print(
+
+    tok.decode(
+
+        output[0],
+
+        skip_special_tokens=True
+
+    )
+
+)
+
+
+# ==========================================
+# STEP 14: SAVE FINE-TUNED GPT-2
+# ==========================================
+
+print("\nSaving Fine-Tuned GPT-2 Model...")
+
+gpt2.save_pretrained(
+
+    "gpt2-shakespeare-final"
+
+)
+
+tok.save_pretrained(
+
+    "gpt2-shakespeare-final"
+
+)
+
+print("GPT-2 Model Saved Successfully!")
+
+print("\nPart B Completed Successfully!")
+
+
+# ==========================================
+# FINAL RESULTS
+# ==========================================
+
+print("\n========== FINAL RESULTS ==========")
+
+print("\nPART A: CHARACTER-LEVEL LSTM")
+
+print("Dataset Characters:", len(text))
+
+print("Vocabulary Size:", len(vocab))
+
+print("Training Characters: 600000")
+
+print("Sequence Length:", SEQ_LEN)
+
+print("Model Parameters:", lstm_parameters)
+
+print("Training Epochs:", EPOCHS)
+
+print(f"Initial Loss: {initial_loss:.4f}")
+
+print(f"Final Loss: {final_loss:.4f}")
+
+print(f"Training Perplexity: {perplexity:.4f}")
+
+print("Model: char_lstm_shakespeare.keras")
+
+print("\nPART B: GPT-2")
+
+print("Model Parameters:", gpt2_parameters)
+
+print("Vocabulary Size:", len(tok))
+
+print("Training Characters: 400000")
+
+print("Training Blocks:", len(blocks))
+
+print("Fine-Tuning Epochs: 1")
+
+print(
+
+    f"Training Loss: "
+
+    f"{train_result.training_loss:.4f}"
+
+)
+
+print("Model: gpt2-shakespeare-final")
+
+print("\n===================================")
+
+print("\nPractical 10a Completed Successfully!")
