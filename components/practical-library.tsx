@@ -122,7 +122,7 @@ export function PracticalLibrary() {
           <a className="nav-current" href="#practicals">Practicals</a>
           <a href="#about">About the lab</a>
         </nav>
-        <a className="source-link" href="/Codes.txt" download="practical-codes.txt">
+        <a className="source-link" href="/downloads/Codes.txt" download="Codes.txt">
           <FolderDown aria-hidden="true" /> <span>Download TXT</span> <ArrowDownToLine aria-hidden="true" />
         </a>
       </header>
@@ -173,16 +173,16 @@ export function PracticalLibrary() {
                 <div className="file-icon"><FileCode2 aria-hidden="true" /></div>
                 <div className="practical-copy"><h3>{practical.title}</h3><p>{practical.description}</p></div>
               </div>
-              <div className="file-meta"><span className="topic-tag">{practical.topic}</span><span className="file-type">{practical.available ? 'PY · TXT · ZIP' : 'SOURCE MISSING'}</span></div>
+              <div className="file-meta"><span className="topic-tag">{practical.topic}</span><span className="file-type">{practical.available ? 'PY · ZIP' : 'SOURCE MISSING'}</span></div>
               <div className="row-actions">
                 {practical.available && practical.sourceFile ? (
                   <>
                     <a className="download-action" href={`/practicals/${practical.sourceFile}`} download={practical.sourceFile} aria-label={`Download Python code for Practical ${practical.id}`}>
                       <FileCode2 aria-hidden="true" /><span>Python</span>
                     </a>
-                    <a className="download-action requirements-file-action" href={requirementsHref} download="requirements.txt" aria-label={`Download requirements file for Practical ${practical.id}`}>
+                    <button className="requirements-action" type="button" onClick={() => setSelectedRequirements(practical)} aria-label={`View requirements and supporting files for Practical ${practical.id}`}>
                       <ListChecks aria-hidden="true" /><span>Requirements</span>
-                    </a>
+                    </button>
                   </>
                 ) : <span className="file-type">SOURCE MISSING</span>}
               </div>
@@ -192,7 +192,7 @@ export function PracticalLibrary() {
         </div>
       </section>
 
-      <section className="about-band" id="about"><div className="about-icon"><Sparkles aria-hidden="true" /></div><div><span className="section-kicker">A NOTE FOR STUDENTS</span><h2>Your lab, ready when you are.</h2><p>Each practical download includes portable source code. Dataset links, install commands and step-by-step run instructions are available from Requirements.</p></div><a href="/Codes.txt" download>Get full source <ArrowDownToLine aria-hidden="true" /></a></section>
+      <section className="about-band" id="about"><div className="about-icon"><Sparkles aria-hidden="true" /></div><div><span className="section-kicker">A NOTE FOR STUDENTS</span><h2>Your lab, ready when you are.</h2><p>Each practical download includes portable source code. Dataset links, install commands and step-by-step run instructions are available from Requirements.</p></div><a href="/downloads/Codes.txt" download="Codes.txt">Get full source <ArrowDownToLine aria-hidden="true" /></a></section>
       <section className="global-requirements" aria-label="Requirements file download">
         <div><span className="section-kicker">DEPENDENCIES</span><h2>Prefer the requirements file?</h2></div>
         <a className="requirements-download" href={requirementsHref} download="requirements.txt">Download requirements.txt <ArrowDownToLine aria-hidden="true" /></a>
@@ -226,7 +226,7 @@ export function PracticalLibrary() {
             </section>
 
             <section className="requirements-block">
-              <h3>Datasets</h3>
+              <h3>Supporting files</h3>
               {selectedRequirements.datasets.length === 0 ? <p className="built-in-note">No manual dataset download required.</p> : selectedRequirements.datasets.map((dataset) => (
                 <div className="dataset-card" key={dataset.name}>
                   <div><strong>{dataset.name}</strong><p>{dataset.description}</p></div>
